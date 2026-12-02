@@ -36,7 +36,82 @@ function boardCellAt(wx, wz) {
 }
 
 function begin() { audio.unlock(); if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
-function send(action) { ctx.now = ctx.tick * 1000 / L.meta.tickRate; if (L.validateAction(state, state.selfId, action, ctx)) { state = L.applyAction(state, state.selfId, action, ctx); if (action.type === 'restart') { lastEvent = 0; selected = null; } } }
+function send(action) {
+  ctx.now = ctx.tick * 1000 / L.meta.tickRate;
+  if (!L.validateAction(state, state.selfId, action, ctx)) return;
+  const prevB = state.board, prevW = state.well;
+  const swapPair = action.type === 'swap' ? { a: { x: action.x1, z: action.z1 }, b: { x: action.x2, z: action.z2 } } : null;
+  state = L.applyAction(state, state.selfId, action, ctx);
+  if (action.type === 'restart') { lastEvent = 0; selected = null; anims.clear(); ghosts = []; return; }
+  diffBoard(prevB, state.board, swapPair);
+  diffWell(prevW, state.well);
+}
+
+// ---- Jelly animation layer (presentation only; logic state stays authoritative) ----
+// Per-cell underdamped springs give squash-and-stretch: blocks slide, overshoot and
+// wobble instead of teleporting. Same-colour neighbours get goo bridges (see draw()).
+const anims = new Map(); // 'b:x:z' board cell, 'w:x:r' tower cell -> spring state
+let ghosts = [];         // cleared blocks pop + fade instead of vanishing
+const newSpring = (ox = 0, oy = 0, s = 1) => ({ ox, oy, sx: s, sy: s, vx: 0, vy: 0, vsx: 0, vsy: 0 });
+function springStep(a, dt) {
+  const K = 300, D = 15; // stiffness / damping: a few visible wobbles, settles in ~0.45 s
+  a.vx += (-K * a.ox - D * a.vx) * dt; a.vy += (-K * a.oy - D * a.vy) * dt;
+  a.vsx += (-K * (a.sx - 1) - D * a.vsx) * dt; a.vsy += (-K * (a.sy - 1) - D * a.vsy) * dt;
+  a.ox += a.vx * dt; a.oy += a.vy * dt; a.sx += a.vsx * dt; a.sy += a.vsy * dt;
+}
+const settled = a => Math.abs(a.ox) < 0.002 && Math.abs(a.oy) < 0.002 && Math.abs(a.sx - 1) < 0.004 && Math.abs(a.sy - 1) < 0.004 && Math.abs(a.vx) < 0.02 && Math.abs(a.vy) < 0.02;
+// Match old board cells to new ones column by column (bottom-up colour matching):
+// survivors slide from their old row, new blocks drop in from above, the rest pop as ghosts.
+function diffBoard(oldB, newB, swapPair) {
+  const { cols, boardRows } = L.config, now = performance.now();
+  let eff = oldB;
+  if (swapPair) { eff = oldB.map(r => r.slice()); const t = eff[swapPair.a.z][swapPair.a.x]; eff[swapPair.a.z][swapPair.a.x] = eff[swapPair.b.z][swapPair.b.x]; eff[swapPair.b.z][swapPair.b.x] = t; }
+  for (let x = 0; x < cols; x++) {
+    const oldS = [], newS = [];
+    for (let i = 0; i < boardRows; i++) { oldS.push(eff[boardRows - 1 - i][x]); newS.push(newB[boardRows - 1 - i][x]); }
+    const used = new Array(boardRows).fill(false);
+    for (let j = 0; j < boardRows; j++) {
+      const z = boardRows - 1 - j;
+      let k = -1;
+      for (let m = 0; m < boardRows; m++) if (!used[m] && oldS[m] === newS[j]) { k = m; break; }
+      if (k === -1) { anims.set(`b:${x}:${z}`, newSpring(0, -(j + 1.5) * BOARD_H, 0.9)); continue; }
+      used[k] = true;
+      const zOld = boardRows - 1 - k, dy = (zOld - z) * BOARD_H;
+      if (dy !== 0 || (swapPair && ((swapPair.a.x === x && swapPair.a.z === z) || (swapPair.b.x === x && swapPair.b.z === z)))) {
+        const a = newSpring(0, dy, 1); if (dy < 0) { a.sy = 1.12; a.sx = 0.92; } // falling: stretch, then squash on the spring's overshoot
+        anims.set(`b:${x}:${z}`, a);
+      }
+    }
+    for (let m = 0; m < boardRows; m++) if (!used[m] && oldS[m] != null) ghosts.push({ zone: 'b', x, z: boardRows - 1 - m, color: oldS[m], born: now });
+  }
+  if (swapPair) for (const [p, q] of [[swapPair.a, swapPair.b], [swapPair.b, swapPair.a]]) {
+    const key = `b:${p.x}:${p.z}`, a = anims.get(key) || newSpring();
+    a.ox = (q.x - p.x) * CELL; a.oy = (q.z - p.z) * BOARD_H; a.vx = 0; a.vy = 0;
+    anims.set(key, a);
+  }
+}
+function diffWell(oldW, newW) {
+  const { cols, wellRows } = L.config;
+  for (let r = 0; r < wellRows; r++) for (let x = 0; x < cols; x++)
+    if (oldW[r][x] == null && newW[r][x] != null) anims.set(`w:${x}:${r}`, newSpring(0, -0.35, 0.45)); // tower blocks pop in with a jelly swell
+}
+// Visual transform of a board cell: spring offset + drag pull (the dragged block leans
+// with the finger and same-colour neighbours get tugged along — the sticky effect).
+function cellVisual(x, z) {
+  const a = anims.get(`b:${x}:${z}`);
+  let ox = a ? a.ox : 0, oy = a ? a.oy : 0, sx = a ? a.sx : 1, sy = a ? a.sy : 1;
+  if (drag && !drag.fired && running && !state.result) {
+    const ddx = drag.dxw || 0, ddz = drag.dzw || 0;
+    if (x === drag.x && z === drag.z) {
+      ox += ddx; oy += ddz;
+      const ax = Math.min(1, Math.abs(ddx) / CELL), az = Math.min(1, Math.abs(ddz) / BOARD_H);
+      sx *= 1 + 0.16 * ax - 0.05 * az; sy *= 1 + 0.16 * az - 0.05 * ax;
+    } else if (Math.abs(x - drag.x) + Math.abs(z - drag.z) === 1 && state.board[z][x] === state.board[drag.z][drag.x]) {
+      ox += ddx * 0.3; oy += ddz * 0.3; // same-colour neighbour sticks and gets pulled
+    }
+  }
+  return { ox, oy, sx, sy };
+}
 function tapCell(cell) {
   if (!cell) { selected = null; return; }
   cursor = { ...cell };
@@ -57,6 +132,8 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (!drag || drag.fired || !running || state.result) return;
   const dxw = (e.clientX - drag.px) * dpr / scale, dzw = (e.clientY - drag.py) * dpr / scale;
+  drag.dxw = Math.max(-CELL * 0.75, Math.min(CELL * 0.75, dxw));
+  drag.dzw = Math.max(-BOARD_H * 0.75, Math.min(BOARD_H * 0.75, dzw));
   if (Math.abs(dxw) < CELL * 0.35 && Math.abs(dzw) < BOARD_H * 0.35) return;
   const horiz = Math.abs(dxw) / CELL >= Math.abs(dzw) / BOARD_H;
   const nx = drag.x + (horiz ? Math.sign(dxw) : 0), nz = drag.z + (horiz ? 0 : Math.sign(dzw));
@@ -112,6 +189,9 @@ function frame(now) {
     while (acc >= step) { acc -= step; ctx.tick++; ctx.now = ctx.tick * 1000 / L.meta.tickRate; state = L.applyAction(state, null, { type: 'tick' }, ctx); }
     for (const e of state.events) if (e.id > lastEvent) { lastEvent = e.id; onEvent(e); }
   } else if (state.result && ui.card.hidden) showEnd();
+  const sdt = Math.min(0.033, dt / 1000);
+  for (const [k, a] of anims) { springStep(a, sdt); if (settled(a)) anims.delete(k); }
+  ghosts = ghosts.filter(gh => now - gh.born < 200);
   draw(); requestAnimationFrame(frame);
 }
 
@@ -120,6 +200,13 @@ function block(x, z, c, size, r) {
   g.beginPath(); g.roundRect(sx(x), sz(z), size * scale, size * scale, r * scale); g.fill();
   g.fillStyle = 'rgba(255,255,255,0.22)';
   g.beginPath(); g.roundRect(sx(x) + size * 0.18 * scale, sz(z) + size * 0.12 * scale, size * 0.64 * scale, size * 0.26 * scale, r * 0.7 * scale); g.fill();
+}
+// Jelly block: a rounded rect centred at (cx, cz) with independent width/height scale.
+function jelly(cx, cz, c, w, h, r) {
+  g.fillStyle = L.config.colors[c];
+  g.beginPath(); g.roundRect(sx(cx - w / 2), sz(cz - h / 2), w * scale, h * scale, r * scale); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  g.beginPath(); g.roundRect(sx(cx - w * 0.32), sz(cz - h * 0.38), w * 0.64 * scale, h * 0.26 * scale, r * 0.7 * scale); g.fill();
 }
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAL.bg; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -132,17 +219,44 @@ function draw() {
   g.fillText('▲ ' + T.tower + (maxH >= 7 ? ' !' : ''), sx(GX - 0.05), sz(WELL_Z - 0.12));
   for (let r = 0; r < L.config.wellRows; r++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.well[r][x]; if (c == null) continue;
-    block(cellCenterX(x) - 0.35, wellCellZ(r) - 0.35, c, 0.7, 0.16);
+    const wa = anims.get(`w:${x}:${r}`);
+    jelly(cellCenterX(x) + (wa ? wa.ox : 0), wellCellZ(r) + (wa ? wa.oy : 0), c, 0.7 * (wa ? wa.sx : 1), 0.7 * (wa ? wa.sy : 1), 0.16);
   }
   // Divider
   g.strokeStyle = PAL.line; g.lineWidth = 0.045 * scale; g.beginPath(); g.moveTo(sx(0.35), sz(7.9)); g.lineTo(sx(L.config.W - 0.35), sz(7.9)); g.stroke();
   g.fillStyle = '#9aa3af'; g.font = `700 ${0.32 * scale}px system-ui`; g.fillText('▼ ' + T.match, sx(GX - 0.05), sz(BOARD_Z - 0.16));
-  // Match board
+  // Match board — cleared blocks pop as ghosts first
+  const nowMs = performance.now();
+  for (const gh of ghosts) {
+    if (gh.zone !== 'b') continue;
+    const age = (nowMs - gh.born) / 200;
+    g.globalAlpha = Math.max(0, 1 - age);
+    jelly(cellCenterX(gh.x), boardCellZ(gh.z), gh.color, 1.06 * (1 + 0.35 * age), 1.06 * (1 + 0.35 * age), 0.22);
+    g.globalAlpha = 1;
+  }
+  // Goo bridges: same-colour neighbours are one jelly mass — a neck joins their
+  // centres, and it stretches (never snaps) when one of them is dragged or slides.
+  const vc = (x, z) => { const v = cellVisual(x, z); return { cx: cellCenterX(x) + v.ox, cz: boardCellZ(z) + v.oy, v }; };
   for (let z = 0; z < L.config.boardRows; z++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.board[z][x]; if (c == null) continue;
+    const A = vc(x, z);
+    if (x + 1 < L.config.cols && state.board[z][x + 1] === c) {
+      const B = vc(x + 1, z), th = 0.62 * Math.min(A.v.sy, B.v.sy);
+      g.fillStyle = L.config.colors[c];
+      g.fillRect(sx(A.cx), sz((A.cz + B.cz) / 2 - th / 2), (B.cx - A.cx) * scale, th * scale);
+    }
+    if (z + 1 < L.config.boardRows && state.board[z + 1][x] === c) {
+      const B = vc(x, z + 1), th = 0.62 * Math.min(A.v.sx, B.v.sx);
+      g.fillStyle = L.config.colors[c];
+      g.fillRect(sx((A.cx + B.cx) / 2 - th / 2), sz(A.cz), th * scale, (B.cz - A.cz) * scale);
+    }
+  }
+  for (let z = 0; z < L.config.boardRows; z++) for (let x = 0; x < L.config.cols; x++) {
+    const c = state.board[z][x]; if (c == null) continue;
+    const { cx, cz, v } = vc(x, z);
     const isSel = selected && selected.x === x && selected.z === z;
-    block(cellCenterX(x) - 0.53, boardCellZ(z) - 0.53, c, 1.06, 0.22);
-    if (isSel) { g.strokeStyle = '#ffd166'; g.lineWidth = 0.09 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(x) - 0.57), sz(boardCellZ(z) - 0.57), 1.14 * scale, 1.14 * scale, 0.24 * scale); g.stroke(); }
+    jelly(cx, cz, c, 1.06 * v.sx, 1.06 * v.sy, 0.22);
+    if (isSel) { g.strokeStyle = '#ffd166'; g.lineWidth = 0.09 * scale; g.beginPath(); g.roundRect(sx(cx - 0.57), sz(cz - 0.57), 1.14 * scale, 1.14 * scale, 0.24 * scale); g.stroke(); }
   }
   // Keyboard cursor
   if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.59), sz(boardCellZ(cursor.z) - 0.59), 1.18 * scale, 1.18 * scale, 0.26 * scale); g.stroke(); }
