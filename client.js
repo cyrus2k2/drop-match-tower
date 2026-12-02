@@ -4,8 +4,8 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. The blocks you clear fly UP into the empty tower above at the same column and stack there — a completely full tower row vanishes for +150. If the tower stacks to the very top, you lose. Reach 1000 points to win!', start: 'Tap to play', win: 'Target reached!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除。消咗嘅方块会飞上去上面座空塔嘅相同列堆起；塔里一整行填满就成行消失 +150。堆到塔顶就输，先攒满 1000 分获胜！', start: '点击开始', win: '达标获胜！', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Pass each level by emptying the tower completely OR reaching its target score. If a rain block lands on a full column, you lose. Beat level 5 to win!', start: 'Tap to play', win: 'You beat all 5 levels! 🎉', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。每关过关条件二选一：将座塔全部清掉，或者攒够嗰关目标分。方块跌落一列已满嘅塔顶就输；打爆第 5 关就通关！', start: '点击开始', win: '通关！五关全过 🎉', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -168,16 +168,18 @@ const audio = { ctx: null, muted: false,
   blip(freq, dur = 0.08, type = 'triangle', gain = 0.06, slide = 0) { if (!this.ctx || this.muted) return; if (this.ctx.state === 'suspended') this.ctx.resume(); const t = this.ctx.currentTime + 0.01, o = this.ctx.createOscillator(), v = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur); v.gain.setValueAtTime(gain, t); v.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(v).connect(this.ctx.destination); o.start(t); o.stop(t + dur); } };
 addEventListener('pointerdown', () => audio.unlock());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
+let banner = null; // transient level-pass banner { text, until }
 function onEvent(e) {
   if (e.kind === 'match') audio.blip(560 + (e.chain || 1) * 120, 0.09);
   if (e.kind === 'line') { audio.blip(880, 0.12); setTimeout(() => audio.blip(1174, 0.16), 70); }
+  if (e.kind === 'level') { banner = { text: T === STRINGS['zh-CN'] ? `${T.pass}第 ${e.level} 关` : `${T.pass} Level ${e.level}`, until: performance.now() + 1700 }; audio.blip(740, 0.12); setTimeout(() => audio.blip(988, 0.14), 80); setTimeout(() => audio.blip(1318, 0.2), 160); }
   if (e.kind === 'shuffle') audio.blip(300, 0.15, 'triangle', 0.05, 200);
   if (e.kind === 'win' || e.kind === 'topout') { audio.blip(e.kind === 'win' ? 880 : 170, 0.45, 'triangle', 0.08, e.kind === 'win' ? 420 : -90); showEnd(); }
 }
 function showEnd() {
   state.best = Math.max(state.best, state.score); try { localStorage.setItem(STORE, state.best); } catch {}
   ui.title.textContent = state.result === 'win' ? T.win : T.loss;
-  ui.sub.textContent = `${T.score} ${state.score} · Best ${state.best} · Moves ${state.moves}`;
+  ui.sub.textContent = `${T.total} ${state.score} · Best ${state.best} · ${T.level} ${state.level} · Moves ${state.moves}`;
   ui.btn.textContent = T.again; ui.card.hidden = false;
 }
 
@@ -186,7 +188,9 @@ function frame(now) {
   const dt = Math.min(100, now - last); last = now; frames++; if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
   if (running && !paused && !state.result) {
     acc += dt;
+    const prevW = state.well.map(r => r.slice());
     while (acc >= step) { acc -= step; ctx.tick++; ctx.now = ctx.tick * 1000 / L.meta.tickRate; state = L.applyAction(state, null, { type: 'tick' }, ctx); }
+    diffWell(prevW, state.well);
     for (const e of state.events) if (e.id > lastEvent) { lastEvent = e.id; onEvent(e); }
   } else if (state.result && ui.card.hidden) showEnd();
   const sdt = Math.min(0.033, dt / 1000);
@@ -216,7 +220,7 @@ function draw() {
   g.fillStyle = maxH >= 7 ? 'rgba(239,71,111,0.10)' : PAL.panel;
   g.beginPath(); g.roundRect(sx(GX - 0.12), sz(WELL_Z - 0.42), (CELL * L.config.cols + 0.24) * scale, (WELL_H * L.config.wellRows + 0.6) * scale, 0.16 * scale); g.fill();
   g.fillStyle = maxH >= 7 ? PAL.danger : '#9aa3af'; g.font = `700 ${0.34 * scale}px system-ui`; g.textAlign = 'left';
-  g.fillText('▲ ' + T.tower + (maxH >= 7 ? ' !' : ''), sx(GX - 0.05), sz(WELL_Z - 0.12));
+  g.fillText('▼ ' + T.tower + (maxH >= 7 ? ' !' : ''), sx(GX - 0.05), sz(WELL_Z - 0.12));
   for (let r = 0; r < L.config.wellRows; r++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.well[r][x]; if (c == null) continue;
     const wa = anims.get(`w:${x}:${r}`);
@@ -260,7 +264,19 @@ function draw() {
   }
   // Keyboard cursor
   if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.59), sz(boardCellZ(cursor.z) - 0.59), 1.18 * scale, 1.18 * scale, 0.26 * scale); g.stroke(); }
-  ui.hud.textContent = `${T.score} ${state.score}/${L.config.targetScore} · Best ${state.best}`;
+  const lvCfg = L.config.levels[state.level - 1] || L.config.levels[L.config.levels.length - 1];
+  ui.hud.textContent = T === STRINGS['zh-CN']
+    ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · Best ${state.best}`
+    : `Level ${state.level} · ${state.levelScore}/${lvCfg.target} · Total ${state.score} · Best ${state.best}`;
+  // Level-pass banner (play continues — passing is not a settlement screen)
+  if (banner && performance.now() < banner.until) {
+    const bw = 5.6, bh = 1.05, bx = (L.config.W - bw) / 2, bz = 7.35;
+    g.fillStyle = 'rgba(20,24,34,0.88)'; g.beginPath(); g.roundRect(sx(bx), sz(bz), bw * scale, bh * scale, 0.3 * scale); g.fill();
+    g.strokeStyle = '#ffd166'; g.lineWidth = 0.045 * scale; g.beginPath(); g.roundRect(sx(bx), sz(bz), bw * scale, bh * scale, 0.3 * scale); g.stroke();
+    g.fillStyle = '#ffd166'; g.font = `800 ${0.52 * scale}px system-ui`; g.textAlign = 'center';
+    g.fillText(banner.text, sx(L.config.W / 2), sz(bz + 0.72));
+    g.textAlign = 'left';
+  } else banner = null;
   if (debug) { g.fillStyle = '#0f0'; g.font = `${12 * dpr}px monospace`; g.fillText(`fps ${fps} tick ${state.tick} wellMax ${maxH}`, 8 * dpr, canvas.height - 8 * dpr); }
 }
 
@@ -272,11 +288,15 @@ function runSelfTests() {
   checks.push({ name: 'non-adjacent swap rejected', pass: L.swapMakesMatch(s.board, 0, 0, 3, 3) === false });
   checks.push({ name: 'pilot finds a swap on the opening board', pass: L.pilot(s).type === 'swap' });
   let s3 = L.setup(c2, ['player-1']);
-  s3 = L.applyAction(s3, 'player-1', L.pilot(s3), c2);
-  checks.push({ name: 'cleared blocks fly up into the tower', pass: L.wellCount(s3) >= 3 });
+  for (let t = 1; t <= 35; t++) { c2.tick = t; s3 = L.applyAction(s3, null, { type: 'tick' }, c2); }
+  checks.push({ name: 'blocks rain into the tower over time', pass: L.wellCount(s3) >= 1 });
+  let s5 = L.setup(c2, ['player-1']);
+  s5.levelScore = L.config.levels[0].target - 10;
+  s5 = L.applyAction(s5, 'player-1', L.pilot(s5), c2);
+  checks.push({ name: 'reaching the level target passes to level 2 (no settlement)', pass: s5.level === 2 && !s5.result && s5.events.some(e => e.kind === 'level') });
   let s4 = L.setup(c2, ['player-1']);
   for (let x = 0; x < L.config.cols; x++) s4.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
-  s4 = L.applyAction(s4, 'player-1', L.pilot(s4), c2);
+  for (let t = 1; t <= 35; t++) { c2.tick = 100 + t; s4 = L.applyAction(s4, null, { type: 'tick' }, c2); }
   checks.push({ name: 'a full tower row vanishes for bonus points', pass: s4.events.some(e => e.kind === 'line') && s4.score >= L.config.lineScore });
   return { pass: checks.every(c => c.pass), checks };
 }
