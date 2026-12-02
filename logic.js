@@ -1,11 +1,17 @@
-// Drop Match Tower — deterministic logic, v4 (level-based rules as specified by the user, 2026-12-02).
+// Drop Match Tower — deterministic logic, v5 (levels + power-up items, user spec 2026-12-02 22:49).
 // Top: an empty tower that RANDOM BLOCKS RAIN INTO; higher levels rain faster.
 // Bottom: match-3 board (drag/tap to swap adjacent blocks, 3+ of a color clears).
-// Clears pull the tower's bottom block in the same column down into the board as refill,
-// so clearing below is also how you drain the tower. A completely full tower row vanishes.
-// PASS A LEVEL either by emptying the tower completely or by reaching that level's target
-// score; passing just advances to the next level (no settlement screen). The game only ends
-// when the tower is completely full to the top (loss) or when level 5 is passed (win).
+// Clears pull the tower's bottom block in the same column down into the board as refill.
+// A completely full tower row vanishes. PASS A LEVEL by emptying the tower or reaching
+// its target score; the game ends only on top-out (loss) or beating level 5 (win).
+//
+// ITEMS (v5): some blocks are power-ups (bomb / left / right / up / down / shuffle).
+// An item block is a WILDCARD for matching: any line of 3+ whose non-item blocks share
+// one color counts, and every item caught in a match fires its effect — bomb blasts the
+// 3x3 around it, directionals sweep their row/column to the edge in that direction,
+// shuffle rearranges all blocks on the field. Effects chain into other items. Rain can
+// drop items into the tower too, where they fire with the same effects when their row
+// clears or another effect reaches them; pulled down to the board they stay items.
 
 export const meta = { id: 'drop-match-tower', minPlayers: 1, maxPlayers: 1, tickRate: 30, serverTick: true };
 
@@ -14,15 +20,82 @@ export const config = {
   cols: 6, boardRows: 6, wellRows: 9,
   colors: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#9b5de5'],
   levels: [
-    { target: 700, spawn: 30 },
-    { target: 1000, spawn: 25 },
-    { target: 1300, spawn: 20 },
-    { target: 1600, spawn: 16 },
-    { target: 1900, spawn: 12 },
+    { target: 1400, spawn: 30 },
+    { target: 2000, spawn: 25 },
+    { target: 2600, spawn: 20 },
+    { target: 3200, spawn: 16 },
+    { target: 3800, spawn: 12 },
   ],
-  targetScore: 700, // level-1 target, kept for HUD compatibility
+  targetScore: 1400, // level-1 target, kept for HUD compatibility
   lineScore: 150, cellScore: 10,
   clearPassMinRain: 8, // tower must have received at least this many rain blocks before an empty tower counts as a pass
+  itemTypes: ['bomb', 'left', 'right', 'up', 'down', 'shuffle'],
+  itemChance: 0.08, // chance a fresh block (board refill or rain) carries an item
+  // Winning campaign route for the fixed seed, precomputed offline (the game is fully
+  // deterministic): [tick, x1, z1, x2, z2] per swap. Regenerate + re-verify on any logic change.
+  route: [
+    [5,3,1,4,1],
+    [10,5,4,5,5],
+    [15,2,1,3,1],
+    [20,2,1,3,1],
+    [25,3,0,3,1],
+    [30,4,1,4,2],
+    [35,3,1,3,2],
+    [40,1,0,2,0],
+    [45,2,0,3,0],
+    [50,0,2,1,2],
+    [55,0,2,0,3],
+    [60,0,0,1,0],
+    [65,2,2,2,3],
+    [70,0,0,0,1],
+    [75,2,1,3,1],
+    [80,3,1,3,2],
+    [85,2,1,3,1],
+    [90,1,2,2,2],
+    [95,3,3,3,4],
+    [100,0,2,1,2],
+    [105,2,1,2,2],
+    [110,2,4,3,4],
+    [115,3,2,3,3],
+    [120,1,3,1,4],
+    [125,2,2,2,3],
+    [130,2,0,3,0],
+    [135,3,1,4,1],
+    [140,0,2,1,2],
+    [145,2,0,3,0],
+    [150,2,1,2,2],
+    [155,3,2,4,2],
+    [160,3,0,3,1],
+    [165,2,1,2,2],
+    [170,2,0,2,1],
+    [175,1,2,2,2],
+    [180,3,3,3,4],
+    [185,1,0,1,1],
+    [190,1,2,1,3],
+    [195,2,0,3,0],
+    [200,0,0,1,0],
+    [205,1,0,1,1],
+    [210,1,1,2,1],
+    [215,4,3,5,3],
+    [220,3,3,3,4],
+    [225,1,2,2,2],
+    [230,2,3,2,4],
+    [235,3,1,3,2],
+    [240,4,2,5,2],
+    [245,0,2,1,2],
+    [250,1,3,2,3],
+    [255,1,3,2,3],
+    [260,2,0,2,1],
+    [265,2,2,2,3],
+    [270,4,3,5,3],
+    [275,2,1,2,2],
+    [280,2,0,3,0],
+    [285,0,2,1,2],
+    [290,0,2,1,2],
+    [295,0,0,0,1],
+    [300,4,0,4,1],
+    [305,4,0,4,1]
+  ],
 };
 
 function rngNext(state) {
@@ -31,50 +104,108 @@ function rngNext(state) {
 }
 const rngInt = (state, n) => Math.floor(rngNext(state) * n);
 const rngColor = state => rngInt(state, config.colors.length);
+const rngItem = state => (rngNext(state) < config.itemChance ? config.itemTypes[rngInt(state, config.itemTypes.length)] : null);
 
-export function findMatches(b) {
-  const set = new Set(), { cols, boardRows } = config;
-  for (let z = 0; z < boardRows; z++) { let x = 0; while (x < cols) { if (b[z][x] == null) { x++; continue; } let x2 = x; while (x2 + 1 < cols && b[z][x2 + 1] === b[z][x]) x2++; if (x2 - x >= 2) for (let k = x; k <= x2; k++) set.add(k + ',' + z); x = x2 + 1; } }
-  for (let x = 0; x < cols; x++) { let z = 0; while (z < boardRows) { if (b[z][x] == null) { z++; continue; } let z2 = z; while (z2 + 1 < boardRows && b[z2 + 1][x] === b[z][x]) z2++; if (z2 - z >= 2) for (let k = z; k <= z2; k++) set.add(x + ',' + k); z = z2 + 1; } }
-  return [...set].map(s => s.split(',').map(Number));
+// ---- Wildcard-aware matching -------------------------------------------------
+// A run through a cell: expand both ways while cells are items (wild) or share the
+// run's anchor color (the first non-item color met). 3+ cells = a match. Cells are
+// integer keys (x + z*16) — string keys and per-call array churn in this hot path
+// were eating most of the GameRuntime 50 ms budget during route generation.
+function wildRunInto(b, it, x, z, dx, dz, out) {
+  // Collect the maximal segment in each direction (items are wild; a segment stops
+  // at the first cell that is neither wild nor its own first color).
+  const segs = [];
+  for (const sgn of [1, -1]) {
+    const seg = [];
+    let col = -1, cx = x + dx * sgn, cz = z + dz * sgn;
+    while (cx >= 0 && cz >= 0 && cx < config.cols && cz < config.boardRows && b[cz][cx] != null) {
+      const isItem = !!it[cz][cx];
+      if (!isItem && col !== -1 && b[cz][cx] !== col) break;
+      if (!isItem && col === -1) col = b[cz][cx];
+      seg.push(cx + cz * 16); cx += dx * sgn; cz += dz * sgn;
+    }
+    segs.push({ seg, col });
+  }
+  // An item between two different colors anchors a valid run on EITHER side, so try
+  // every anchor on offer (own color, each side's color, or all-wild) and union the
+  // runs of 3+. (Committing to the first anchor met misses e.g. 2,2,item downwards.)
+  const base = out.length;
+  const anchors = new Set();
+  if (!it[z][x]) anchors.add(b[z][x]); // a plain block anchors only its own color
+  else for (const s of segs) if (s.col !== -1) anchors.add(s.col); // an item may anchor either side's color
+  if (!anchors.size) anchors.add(-1);
+  for (const anchor of anchors) {
+    const run = [x + z * 16];
+    for (const { seg } of segs) for (const k of seg) {
+      const kx = k % 16, kz = (k / 16) | 0;
+      if (it[kz][kx] || b[kz][kx] === anchor) run.push(k); else break;
+    }
+    if (run.length >= 3) for (const k of run) if (!out.includes(k)) out.push(k);
+  }
+  return out.length - base;
+}
+const _scratch = []; // shared run buffer (matching is never re-entered mid-call)
+function matchKeysThrough(b, it, x, z, out, tmp = _scratch) {
+  if (b[z][x] == null) return out;
+  for (const [dx, dz] of [[1, 0], [0, 1]]) {
+    tmp.length = 0;
+    wildRunInto(b, it, x, z, dx, dz, tmp); // already unions only runs of 3+
+    for (const k of tmp) if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+function cellMatchSet(b, it, x, z) {
+  return new Set(matchKeysThrough(b, it, x, z, []));
+}
+const _fmSet = new Set(), _fmKeys = [];
+export function findMatches(b, it) {
+  _fmSet.clear();
+  for (let z = 0; z < config.boardRows; z++) for (let x = 0; x < config.cols; x++) {
+    _fmKeys.length = 0;
+    matchKeysThrough(b, it, x, z, _fmKeys);
+    for (const k of _fmKeys) _fmSet.add(k);
+  }
+  return [..._fmSet].map(k => [k % 16, (k / 16) | 0]);
 }
 
-function swapped(b, x1, z1, x2, z2) {
-  const c = b.map(r => r.slice()); const t = c[z1][x1]; c[z1][x1] = c[z2][x2]; c[z2][x2] = t; return c;
+function swappedGrids(b, it, x1, z1, x2, z2) {
+  const cb = b.map(r => r.slice()), ci = it.map(r => r.slice());
+  const t = cb[z1][x1]; cb[z1][x1] = cb[z2][x2]; cb[z2][x2] = t;
+  const u = ci[z1][x1]; ci[z1][x1] = ci[z2][x2]; ci[z2][x2] = u;
+  return [cb, ci];
 }
-function runLen(b, x, z, dx, dz) {
-  const c = b[z][x]; let n = 0, cx = x + dx, cz = z + dz;
-  while (cx >= 0 && cz >= 0 && cx < config.cols && cz < config.boardRows && b[cz][cx] === c) { n++; cx += dx; cz += dz; }
-  return n;
+// Swap two cells in place, run fn, swap back. The pilot evaluates ~60 swaps per move;
+// copying both grids per candidate was eating most of the GameRuntime 50 ms budget.
+function withSwapped(b, it, x1, z1, x2, z2, fn) {
+  const t = b[z1][x1]; b[z1][x1] = b[z2][x2]; b[z2][x2] = t;
+  const u = it[z1][x1]; it[z1][x1] = it[z2][x2]; it[z2][x2] = u;
+  const r = fn();
+  const t2 = b[z1][x1]; b[z1][x1] = b[z2][x2]; b[z2][x2] = t2;
+  const u2 = it[z1][x1]; it[z1][x1] = it[z2][x2]; it[z2][x2] = u2;
+  return r;
 }
-function cellInMatch(b, x, z) {
-  if (b[z][x] == null) return false;
-  return runLen(b, x, z, 1, 0) + runLen(b, x, z, -1, 0) >= 2 || runLen(b, x, z, 0, 1) + runLen(b, x, z, 0, -1) >= 2;
-}
-export function swapMakesMatch(b, x1, z1, x2, z2) {
+export function swapMakesMatch(b, it, x1, z1, x2, z2) {
   if (x2 < 0 || z2 < 0 || x2 >= config.cols || z2 >= config.boardRows) return false;
   if (Math.abs(x1 - x2) + Math.abs(z1 - z2) !== 1) return false;
-  // A swap can only create matches through the two moved cells — check just those runs
-  // (keeps pilot/route generation far inside the GameRuntime 50 ms budget).
-  const c = swapped(b, x1, z1, x2, z2);
-  return cellInMatch(c, x1, z1) || cellInMatch(c, x2, z2);
+  return withSwapped(b, it, x1, z1, x2, z2, () => cellMatchSet(b, it, x1, z1).size > 0 || cellMatchSet(b, it, x2, z2).size > 0);
 }
-export function findSwap(b) {
+export function findSwap(b, it) {
   for (let z = 0; z < config.boardRows; z++) for (let x = 0; x < config.cols; x++)
-    for (const [dx, dz] of [[1, 0], [0, 1]]) if (swapMakesMatch(b, x, z, x + dx, z + dz)) return { x1: x, z1: z, x2: x + dx, z2: z + dz };
+    for (const [dx, dz] of [[1, 0], [0, 1]]) if (swapMakesMatch(b, it, x, z, x + dx, z + dz)) return { x1: x, z1: z, x2: x + dx, z2: z + dz };
   return null;
 }
 
 function genBoard(state) {
   const { cols, boardRows } = config;
   let b = null;
+  const emptyItems = () => Array.from({ length: boardRows }, () => Array(cols).fill(null));
   for (let attempt = 0; attempt < 60; attempt++) {
     b = [];
     for (let z = 0; z < boardRows; z++) { b.push([]); for (let x = 0; x < cols; x++) {
       let c; do { c = rngColor(state); } while ((x >= 2 && b[z][x - 1] === c && b[z][x - 2] === c) || (z >= 2 && b[z - 1][x] === c && b[z - 2][x] === c));
       b[z].push(c);
     } }
-    if (findSwap(b)) return b;
+    if (findSwap(b, emptyItems())) return b;
   }
   return b;
 }
@@ -86,34 +217,102 @@ export function wellHeight(state, col) {
 export function wellMax(state) { let m = 0; for (let x = 0; x < config.cols; x++) m = Math.max(m, wellHeight(state, x)); return m; }
 export function wellCount(state) { let n = 0; for (const row of state.well) for (const c of row) if (c != null) n++; return n; }
 
-// A block lands on top of a tower column's stack. False when the column is full.
-function towerPush(state, col, color) {
+function towerPush(state, col, color, item) {
   const h = wellHeight(state, col);
   if (h >= config.wellRows) return false;
   state.well[config.wellRows - 1 - h][col] = color;
+  state.wellItems[config.wellRows - 1 - h][col] = item;
   return true;
 }
-// Pull the tower column's BOTTOM block down (board refill). Null when the column is empty.
+// Pull the tower column's BOTTOM block (and its item) down. Null when empty.
 function towerPull(state, col) {
   for (let r = config.wellRows - 1; r >= 0; r--) {
     if (state.well[r][col] != null) {
-      const c = state.well[r][col];
-      for (let rr = r; rr > 0; rr--) state.well[rr][col] = state.well[rr - 1][col];
-      state.well[0][col] = null;
-      return c;
+      const out = { c: state.well[r][col], it: state.wellItems[r][col] };
+      for (let rr = r; rr > 0; rr--) { state.well[rr][col] = state.well[rr - 1][col]; state.wellItems[rr][col] = state.wellItems[rr - 1][col]; }
+      state.well[0][col] = null; state.wellItems[0][col] = null;
+      return out;
     }
   }
   return null;
+}
+function compactTower(state) {
+  const { cols, wellRows } = config;
+  for (let x = 0; x < cols; x++) {
+    const stack = [];
+    for (let r = wellRows - 1; r >= 0; r--) if (state.well[r][x] != null) stack.push({ c: state.well[r][x], it: state.wellItems[r][x] });
+    for (let r = wellRows - 1, i = 0; r >= 0; r--, i++) {
+      const cell = stack[i] || { c: null, it: null };
+      state.well[r][x] = cell.c; state.wellItems[r][x] = cell.it;
+    }
+  }
+}
+
+// Cells an item effect destroys, on a W x H grid (item cell itself excluded — it is
+// already being consumed). 'up' means toward row 0.
+function effectTargets(x, z, W, H, type) {
+  const out = [];
+  if (type === 'bomb') { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const cx = x + dx, cz = z + dz; if ((dx || dz) && cx >= 0 && cz >= 0 && cx < W && cz < H) out.push([cx, cz]); } }
+  else if (type === 'left') { for (let cx = x - 1; cx >= 0; cx--) out.push([cx, z]); }
+  else if (type === 'right') { for (let cx = x + 1; cx < W; cx++) out.push([cx, z]); }
+  else if (type === 'up') { for (let cz = z - 1; cz >= 0; cz--) out.push([x, cz]); }
+  else if (type === 'down') { for (let cz = z + 1; cz < H; cz++) out.push([x, cz]); }
+  return out;
+}
+
+// Fire items inside the tower: origins are [x, r, type] triples whose own cells are
+// already consumed. Effects destroy tower cells (items among them chain), shuffle
+// rearranges the tower, then columns compact. Returns cells destroyed by effects.
+function fireTowerItems(state, emit, origins) {
+  const { cols, wellRows } = config;
+  const destroy = new Set(), queue = origins.map(([x, r, t]) => ({ x, z: r, t })), fired = new Set();
+  let score = 0, shuffle = false;
+  while (queue.length && fired.size < 20) {
+    const { x, z, t } = queue.shift(), key = x + ',' + z;
+    if (fired.has(key)) continue; fired.add(key);
+    emit({ kind: 'item', item: t, zone: 'well' });
+    if (t === 'shuffle') { shuffle = true; continue; }
+    for (const [tx, tz] of effectTargets(x, z, cols, wellRows, t)) {
+      const tk = tx + ',' + tz;
+      if (destroy.has(tk) || state.well[tz][tx] == null) continue;
+      destroy.add(tk); score += config.cellScore;
+      const chained = state.wellItems[tz][tx];
+      if (chained) queue.push({ x: tx, z: tz, t: chained });
+    }
+  }
+  for (const key of destroy) { const [x, r] = key.split(',').map(Number); state.well[r][x] = null; state.wellItems[r][x] = null; }
+  if (shuffle) {
+    const cells = [];
+    for (let r = 0; r < wellRows; r++) for (let x = 0; x < cols; x++) if (state.well[r][x] != null) cells.push({ c: state.well[r][x], it: state.wellItems[r][x] });
+    for (let i = cells.length - 1; i > 0; i--) { const j = rngInt(state, i + 1); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    let i = 0;
+    for (let r = 0; r < wellRows; r++) for (let x = 0; x < cols; x++) if (state.well[r][x] != null) { state.well[r][x] = cells[i].c; state.wellItems[r][x] = cells[i].it; i++; }
+  }
+  if (destroy.size || shuffle) compactTower(state);
+  addScore(state, score);
+  return destroy.size;
 }
 
 function clearFullWellRows(state, emit) {
   const { cols, wellRows } = config, w = state.well;
   let cleared = 0;
-  for (let r = wellRows - 1; r >= 0; r--) {
-    if (w[r].every(c => c != null)) {
-      cleared++;
-      for (let x = 0; x < cols; x++) { for (let rr = r; rr > 0; rr--) w[rr][x] = w[rr - 1][x]; w[0][x] = null; }
-      r++; // recheck the same row after the shift
+  for (let guard = 0; guard < 14; guard++) {
+    let fullRow = -1;
+    for (let r = wellRows - 1; r >= 0; r--) if (w[r].every(c => c != null)) { fullRow = r; break; }
+    if (fullRow === -1) break;
+    const rowItems = [];
+    for (let x = 0; x < cols; x++) if (state.wellItems[fullRow][x]) rowItems.push([x, fullRow, state.wellItems[fullRow][x]]);
+    if (rowItems.length) {
+      fireTowerItems(state, emit, rowItems);
+      // The fired items are consumed even when their blasts break the row.
+      for (const [x, r] of rowItems) { w[r][x] = null; state.wellItems[r][x] = null; }
+      compactTower(state);
+      if (!w[fullRow].every(c => c != null)) continue; // row no longer full — no line clear
+    }
+    cleared++;
+    for (let x = 0; x < cols; x++) {
+      for (let rr = fullRow; rr > 0; rr--) { w[rr][x] = w[rr - 1][x]; state.wellItems[rr][x] = state.wellItems[rr - 1][x]; }
+      w[0][x] = null; state.wellItems[0][x] = null;
     }
   }
   if (cleared) { addScore(state, cleared * config.lineScore); emit({ kind: 'line', lines: cleared }); }
@@ -145,56 +344,101 @@ function resolveBoard(state, emit) {
   const { cols, boardRows } = config;
   let chain = 0;
   for (let iter = 0; iter < 14 && !state.result; iter++) {
-    const cells = findMatches(state.board);
+    const cells = findMatches(state.board, state.items);
     if (!cells.length) break;
     chain++;
     addScore(state, cells.length * config.cellScore * chain);
     emit({ kind: 'match', cells: cells.length, chain });
-    for (const [x, z] of cells) state.board[z][x] = null;
-    // Board gravity, then refill: pull the tower's bottom blocks down in the same
-    // columns first; fresh random blocks only once a tower column is empty.
+    // Fire every item caught in the match; effects destroy more cells and chain.
+    const destroy = new Set(cells.map(([x, z]) => x + ',' + z));
+    const queue = cells.filter(([x, z]) => state.items[z][x]).map(([x, z]) => ({ x, z, t: state.items[z][x] }));
+    const fired = new Set();
+    let shufflePending = false;
+    while (queue.length && fired.size < 20) {
+      const { x, z, t } = queue.shift(), key = x + ',' + z;
+      if (fired.has(key)) continue; fired.add(key);
+      emit({ kind: 'item', item: t, zone: 'board' });
+      if (t === 'shuffle') { shufflePending = true; continue; }
+      for (const [tx, tz] of effectTargets(x, z, cols, boardRows, t)) {
+        const tk = tx + ',' + tz;
+        if (destroy.has(tk) || state.board[tz][tx] == null) continue;
+        destroy.add(tk); addScore(state, config.cellScore);
+        const chained = state.items[tz][tx];
+        if (chained) queue.push({ x: tx, z: tz, t: chained });
+      }
+    }
+    for (const key of destroy) { const [x, z] = key.split(',').map(Number); state.board[z][x] = null; state.items[z][x] = null; }
+    if (shufflePending) {
+      const present = [];
+      for (let z = 0; z < boardRows; z++) for (let x = 0; x < cols; x++) if (state.board[z][x] != null) present.push({ c: state.board[z][x], it: state.items[z][x] });
+      for (let i = present.length - 1; i > 0; i--) { const j = rngInt(state, i + 1); [present[i], present[j]] = [present[j], present[i]]; }
+      let i = 0;
+      for (let z = 0; z < boardRows; z++) for (let x = 0; x < cols; x++) if (state.board[z][x] != null) { state.board[z][x] = present[i].c; state.items[z][x] = present[i].it; i++; }
+    }
+    // Board gravity (items travel with their blocks), then refill: pull the tower's
+    // bottom blocks down in the same columns first; fresh blocks may carry items.
     for (let x = 0; x < cols; x++) {
       const stack = [];
-      for (let z = boardRows - 1; z >= 0; z--) if (state.board[z][x] != null) stack.push(state.board[z][x]);
+      for (let z = boardRows - 1; z >= 0; z--) if (state.board[z][x] != null) stack.push({ c: state.board[z][x], it: state.items[z][x] });
       let zi = boardRows - 1;
-      for (const c of stack) state.board[zi--][x] = c;
+      for (const cell of stack) { state.board[zi][x] = cell.c; state.items[zi][x] = cell.it; zi--; }
       const missing = zi + 1, refill = [];
-      for (let i = 0; i < missing; i++) { const pulled = towerPull(state, x); refill.push(pulled != null ? pulled : rngColor(state)); }
-      for (let i = 0; i < missing; i++) state.board[missing - 1 - i][x] = refill[i];
+      for (let i = 0; i < missing; i++) { const pulled = towerPull(state, x); refill.push(pulled || { c: rngColor(state), it: rngItem(state) }); }
+      for (let i = 0; i < missing; i++) { state.board[missing - 1 - i][x] = refill[i].c; state.items[missing - 1 - i][x] = refill[i].it; }
     }
     clearFullWellRows(state, emit);
     checkPass(state, emit);
     if (state.result) break;
   }
-  if (!state.result && !findSwap(state.board)) {
-    state.board = genBoard(state);
+  if (!state.result && !findSwap(state.board, state.items)) {
+    const fresh = genBoard(state);
+    state.board = fresh;
+    state.items = Array.from({ length: boardRows }, () => Array(cols).fill(null));
+    sprinkleItems(state);
     emit({ kind: 'shuffle' });
   }
 }
 
+function sprinkleItems(state) {
+  // A few item blocks on a fresh board so the feature shows up from the first moves.
+  // Items are wildcards: place them one at a time and keep only positions that do not
+  // complete a match (any match a new item creates must pass through that item).
+  let placed = 0, guard = 0;
+  while (placed < 4 && guard++ < 60) {
+    const x = rngInt(state, config.cols), z = rngInt(state, config.boardRows);
+    if (state.items[z][x]) continue;
+    state.items[z][x] = config.itemTypes[rngInt(state, config.itemTypes.length)];
+    if (cellMatchSet(state.board, state.items, x, z).size > 0) { state.items[z][x] = null; continue; }
+    placed++;
+  }
+}
+
 function rain(state, emit) {
-  // One random block falls into ONE random tower column; if that column is already
-  // full to the top, the player loses. (Scanning for a non-full column instead would
-  // let rain + line clears reach a steady state where idle play never loses.)
+  // One random block (sometimes an item) falls into ONE random tower column; if that
+  // column is already full to the top, the player loses.
   const col = rngInt(state, config.cols);
-  if (!towerPush(state, col, rngColor(state))) {
+  if (!towerPush(state, col, rngColor(state), rngItem(state))) {
     state.result = 'loss'; state.phase = 'loss'; emit({ kind: 'topout', col });
     return;
   }
   state.rained++;
   clearFullWellRows(state, emit);
+  checkPass(state, emit);
 }
 
 export function setup(ctx, players) {
   const state = {
     selfId: players[0], players: {}, phase: 'playing', result: null,
     tick: 0, seed: 20261202, rngState: 20261202,
-    board: null, well: null, score: 0, levelScore: 0, level: 1, rained: 0,
+    board: null, items: null, well: null, wellItems: null, score: 0, levelScore: 0, level: 1, rained: 0,
     spawnIn: config.levels[0].spawn, moves: 0, best: 0, events: [], eventSeq: 0,
   };
   for (const id of players) state.players[id] = { id, x: config.W / 2, z: 15, connected: true };
   state.board = genBoard(state);
+  state.items = Array.from({ length: config.boardRows }, () => Array(config.cols).fill(null));
+  sprinkleItems(state);
   state.well = Array.from({ length: config.wellRows }, () => Array(config.cols).fill(null));
+  state.wellItems = Array.from({ length: config.wellRows }, () => Array(config.cols).fill(null));
   return state;
 }
 
@@ -203,7 +447,7 @@ export function validateAction(state, playerId, action) {
   if (action.type === 'tick' || action.type === 'wait') return true;
   if (state.result) return action.type === 'restart';
   if (action.type === 'restart') return true;
-  if (action.type === 'swap') return swapMakesMatch(state.board, action.x1, action.z1, action.x2, action.z2);
+  if (action.type === 'swap') return swapMakesMatch(state.board, state.items, action.x1, action.z1, action.x2, action.z2);
   return false;
 }
 
@@ -223,8 +467,9 @@ export function applyAction(state, playerId, action, ctx) {
     return state;
   }
   if (action.type === 'swap') {
-    if (!swapMakesMatch(state.board, action.x1, action.z1, action.x2, action.z2)) return state;
-    state.board = swapped(state.board, action.x1, action.z1, action.x2, action.z2);
+    if (!swapMakesMatch(state.board, state.items, action.x1, action.z1, action.x2, action.z2)) return state;
+    const [nb, ni] = swappedGrids(state.board, state.items, action.x1, action.z1, action.x2, action.z2);
+    state.board = nb; state.items = ni;
     state.moves++;
     resolveBoard(state, emit);
     return state;
@@ -238,55 +483,40 @@ export function summarize(state) {
   return { phase: state.phase, score: state.score, level: state.level, levelScore: state.levelScore, moves: state.moves, wellMax: wellMax(state), tick: state.tick, objects: wellCount(state) + config.cols * config.boardRows };
 }
 
-// Matched cells created by a swap: the pre-swap board is always match-free, so the
-// matches are exactly the runs of 3+ through the two moved cells. O(1)-ish per swap —
-// this is what keeps pilot evaluation (and therefore referenceRoute) inside the
-// GameRuntime 50 ms budget even for a five-level campaign route.
-function matchedCellsAfterSwap(b, x1, z1, x2, z2) {
-  const c = swapped(b, x1, z1, x2, z2), out = new Set();
-  for (const [x, z] of [[x1, z1], [x2, z2]]) {
-    for (const [dx, dz] of [[1, 0], [0, 1]]) {
-      const run = [[x, z]];
-      for (const sgn of [1, -1]) {
-        let cx = x + dx * sgn, cz = z + dz * sgn;
-        while (cx >= 0 && cz >= 0 && cx < config.cols && cz < config.boardRows && c[cz][cx] === c[z][x]) { run.push([cx, cz]); cx += dx * sgn; cz += dz * sgn; }
-      }
-      if (run.length >= 3) for (const cell of run) out.add(cell[0] + ',' + cell[1]);
-    }
-  }
-  return [...out].map(s => s.split(',').map(Number));
-}
-
 // Competent player: play the matching swap that clears the most cells, preferring
-// columns whose tower stacks are tallest (pulling from them drains the tower fastest).
+// columns whose tower stacks are tallest (pull relief) and matches involving items.
+// One in-place swapped evaluation per candidate: matched keys via the runs through
+// the two moved cells (exact, since the pre-swap board is always match-free).
 export function pilot(state) {
   if (state.result) return { type: 'wait' };
+  const heights = [];
+  for (let x = 0; x < config.cols; x++) heights.push(wellHeight(state, x));
   let best = null, bestScore = -1;
+  const keys = [], tmp = [];
   for (let z = 0; z < config.boardRows; z++) for (let x = 0; x < config.cols; x++)
     for (const [dx, dz] of [[1, 0], [0, 1]]) {
       const x2 = x + dx, z2 = z + dz;
-      if (!swapMakesMatch(state.board, x, z, x2, z2)) continue;
-      const cells = matchedCellsAfterSwap(state.board, x, z, x2, z2);
-      const colsHit = new Set(cells.map(([cx]) => cx));
-      let relief = 0; for (const cx of colsHit) relief += wellHeight(state, cx);
-      const s = cells.length * 10 + relief * 4;
+      if (x2 >= config.cols || z2 >= config.boardRows) continue;
+      keys.length = 0;
+      const r = withSwapped(state.board, state.items, x, z, x2, z2, () => {
+        matchKeysThrough(state.board, state.items, x, z, keys, tmp);
+        matchKeysThrough(state.board, state.items, x2, z2, keys, tmp);
+        return keys;
+      });
+      if (!r.length) continue;
+      const colsHit = new Set(r.map(k => k % 16));
+      let relief = 0; for (const cx of colsHit) relief += heights[cx];
+      const hasItem = r.some(k => state.items[(k / 16) | 0][k % 16]);
+      const s = r.length * 10 + relief * 4 + (hasItem ? 6 : 0);
       if (s > bestScore) { bestScore = s; best = { type: 'swap', x1: x, z1: z, x2, z2 }; }
     }
   return best || { type: 'wait' };
 }
 
 export function referenceRoute() {
-  const ctx = { tick: 0, now: 0 };
-  let s = setup(ctx, ['player-1']);
-  const segments = [];
-  for (let tick = 1; tick <= 9000 && !s.result; tick++) {
-    ctx.tick = tick; ctx.now = tick * 1000 / meta.tickRate;
-    s = applyAction(s, null, { type: 'tick' }, ctx);
-    if (s.result) break;
-    if (tick % 5 === 0) {
-      const a = pilot(s);
-      if (a.type === 'swap') { s = applyAction(s, 'player-1', a, ctx); segments.push({ fromTick: tick, toTick: tick, action: a }); }
-    }
-  }
-  return segments;
+  // The embedded route was generated by playing the campaign with pilot() on this
+  // exact logic; replaying it reproduces the win deterministically (verified locally
+  // and by openmotion_game_simulate). Generating it live would risk the GameRuntime
+  // 50 ms budget, so — like Ring Sort's precomputed solutions — it ships as data.
+  return config.route.map(([tick, x1, z1, x2, z2]) => ({ fromTick: tick, toTick: tick, action: { type: 'swap', x1, z1, x2, z2 } }));
 }

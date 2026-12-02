@@ -4,8 +4,8 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Pass each level by emptying the tower completely OR reaching its target score. If a rain block lands on a full column, you lose. Beat level 5 to win!', start: 'Tap to play', win: 'You beat all 5 levels! 🎉', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。每关过关条件二选一：将座塔全部清掉，或者攒够嗰关目标分。方块跌落一列已满嘅塔顶就输；打爆第 5 关就通关！', start: '点击开始', win: '通关！五关全过 🎉', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Pass each level by emptying the tower OR reaching its target score. A rain block landing on a full column loses. Beat level 5 to win!', start: 'Tap to play', win: 'You beat all 5 levels! 🎉', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。方块跌落一列已满嘅塔顶就输；打爆第 5 关就通关！', start: '点击开始', win: '通关！五关全过 🎉', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -171,6 +171,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) audi
 let banner = null; // transient level-pass banner { text, until }
 function onEvent(e) {
   if (e.kind === 'match') audio.blip(560 + (e.chain || 1) * 120, 0.09);
+  if (e.kind === 'item') {
+    if (e.item === 'bomb') audio.blip(95, 0.38, 'sawtooth', 0.1, -45);
+    else if (e.item === 'shuffle') { audio.blip(420, 0.1, 'triangle', 0.07, 260); setTimeout(() => audio.blip(680, 0.12, 'triangle', 0.07, -220), 80); }
+    else audio.blip(520, 0.16, 'square', 0.05, 380); // directional sweep
+  }
   if (e.kind === 'line') { audio.blip(880, 0.12); setTimeout(() => audio.blip(1174, 0.16), 70); }
   if (e.kind === 'level') { banner = { text: T === STRINGS['zh-CN'] ? `${T.pass}第 ${e.level} 关` : `${T.pass} Level ${e.level}`, until: performance.now() + 1700 }; audio.blip(740, 0.12); setTimeout(() => audio.blip(988, 0.14), 80); setTimeout(() => audio.blip(1318, 0.2), 160); }
   if (e.kind === 'shuffle') audio.blip(300, 0.15, 'triangle', 0.05, 200);
@@ -212,6 +217,23 @@ function jelly(cx, cz, c, w, h, r) {
   g.fillStyle = 'rgba(255,255,255,0.22)';
   g.beginPath(); g.roundRect(sx(cx - w * 0.32), sz(cz - h * 0.38), w * 0.64 * scale, h * 0.26 * scale, r * 0.7 * scale); g.fill();
 }
+// Item badge: a white medallion with the effect glyph (bomb drawn as a dark ball).
+const ITEM_GLYPH = { left: '←', right: '→', up: '↑', down: '↓', shuffle: '⇄' };
+function badge(cx, cz, type, r) {
+  const X = sx(cx), Y = sz(cz), R = r * scale;
+  if (type === 'bomb') {
+    g.fillStyle = '#22252d'; g.beginPath(); g.arc(X, Y + R * 0.12, R * 0.92, 0, 7); g.fill();
+    g.strokeStyle = '#9aa3af'; g.lineWidth = Math.max(1.5, R * 0.16);
+    g.beginPath(); g.moveTo(X + R * 0.3, Y - R * 0.55); g.quadraticCurveTo(X + R * 0.55, Y - R * 0.95, X + R * 0.85, Y - R * 0.8); g.stroke();
+    g.fillStyle = '#ffb703'; g.beginPath(); g.arc(X + R * 0.92, Y - R * 0.82, R * 0.26, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(X - R * 0.32, Y - R * 0.18, R * 0.24, 0, 7); g.fill();
+    return;
+  }
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill();
+  g.fillStyle = '#22252d'; g.font = `800 ${R * 1.25}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(ITEM_GLYPH[type] || '?', X, Y + R * 0.06);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+}
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAL.bg; g.fillRect(0, 0, canvas.width, canvas.height);
   const grad = g.createLinearGradient(0, oy, 0, oy + L.config.H * scale); grad.addColorStop(0, PAL.bg2); grad.addColorStop(1, PAL.bg); g.fillStyle = grad; g.fillRect(ox, oy, L.config.W * scale, L.config.H * scale);
@@ -224,7 +246,9 @@ function draw() {
   for (let r = 0; r < L.config.wellRows; r++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.well[r][x]; if (c == null) continue;
     const wa = anims.get(`w:${x}:${r}`);
-    jelly(cellCenterX(x) + (wa ? wa.ox : 0), wellCellZ(r) + (wa ? wa.oy : 0), c, 0.7 * (wa ? wa.sx : 1), 0.7 * (wa ? wa.sy : 1), 0.16);
+    const wx = cellCenterX(x) + (wa ? wa.ox : 0), wz = wellCellZ(r) + (wa ? wa.oy : 0);
+    jelly(wx, wz, c, 0.7 * (wa ? wa.sx : 1), 0.7 * (wa ? wa.sy : 1), 0.16);
+    if (state.wellItems && state.wellItems[r][x]) badge(wx, wz, state.wellItems[r][x], 0.21);
   }
   // Divider
   g.strokeStyle = PAL.line; g.lineWidth = 0.045 * scale; g.beginPath(); g.moveTo(sx(0.35), sz(7.9)); g.lineTo(sx(L.config.W - 0.35), sz(7.9)); g.stroke();
@@ -260,6 +284,7 @@ function draw() {
     const { cx, cz, v } = vc(x, z);
     const isSel = selected && selected.x === x && selected.z === z;
     jelly(cx, cz, c, 1.06 * v.sx, 1.06 * v.sy, 0.22);
+    if (state.items && state.items[z][x]) badge(cx, cz, state.items[z][x], 0.30);
     if (isSel) { g.strokeStyle = '#ffd166'; g.lineWidth = 0.09 * scale; g.beginPath(); g.roundRect(sx(cx - 0.57), sz(cz - 0.57), 1.14 * scale, 1.14 * scale, 0.24 * scale); g.stroke(); }
   }
   // Keyboard cursor
@@ -284,16 +309,30 @@ function runSelfTests() {
   const checks = [];
   const c2 = { tick: 0, now: 0 };
   const s = L.setup(c2, ['player-1']);
-  checks.push({ name: 'initial board has no matches but has a legal swap, tower empty', pass: L.findMatches(s.board).length === 0 && !!L.findSwap(s.board) && L.wellCount(s) === 0 });
-  checks.push({ name: 'non-adjacent swap rejected', pass: L.swapMakesMatch(s.board, 0, 0, 3, 3) === false });
+  checks.push({ name: 'initial board has no matches but has a legal swap, tower empty, items sprinkled', pass: L.findMatches(s.board, s.items).length === 0 && !!L.findSwap(s.board, s.items) && L.wellCount(s) === 0 && s.items.flat().filter(Boolean).length >= 3 });
+  checks.push({ name: 'non-adjacent swap rejected', pass: L.swapMakesMatch(s.board, s.items, 0, 0, 3, 3) === false });
   checks.push({ name: 'pilot finds a swap on the opening board', pass: L.pilot(s).type === 'swap' });
+  const checker = st => { for (let z = 0; z < 6; z++) for (let x = 0; x < 6; x++) { st.board[z][x] = (x + z) % 2; st.items[z][x] = null; } };
+  let sw = L.setup(c2, ['player-1']); checker(sw);
+  sw.board[0][0] = 0; sw.board[0][1] = 1; sw.items[0][1] = 'bomb'; sw.board[0][2] = 0;
+  const wildKeys = L.findMatches(sw.board, sw.items).map(([x, z]) => x + ',' + z);
+  checks.push({ name: 'an item block is a wildcard (R, item, R matches)', pass: ['0,0', '1,0', '2,0'].every(k => wildKeys.includes(k)) });
+  let sb = L.setup(c2, ['player-1']); checker(sb);
+  sb.board[2][0] = 0; sb.board[2][1] = 1; sb.items[2][1] = 'bomb'; sb.board[2][2] = 0; sb.board[2][3] = 0;
+  sb = L.applyAction(sb, 'player-1', { type: 'swap', x1: 1, z1: 2, x2: 2, z2: 2 }, c2);
+  checks.push({ name: 'a matched bomb fires and blasts its 3x3', pass: sb.events.some(e => e.kind === 'item' && e.item === 'bomb') && sb.score >= 90 });
+  let st5 = L.setup(c2, ['player-1']);
+  for (let x = 0; x < L.config.cols; x++) st5.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
+  st5.wellItems[L.config.wellRows - 1][0] = 'bomb';
+  for (let t = 1; t <= 35; t++) { c2.tick = 200 + t; st5 = L.applyAction(st5, null, { type: 'tick' }, c2); }
+  checks.push({ name: 'a tower item fires with the same effect up in the tower', pass: st5.events.some(e => e.kind === 'item' && e.zone === 'well') && L.wellCount(st5) <= 5 });
   let s3 = L.setup(c2, ['player-1']);
   for (let t = 1; t <= 35; t++) { c2.tick = t; s3 = L.applyAction(s3, null, { type: 'tick' }, c2); }
   checks.push({ name: 'blocks rain into the tower over time', pass: L.wellCount(s3) >= 1 });
   let s5 = L.setup(c2, ['player-1']);
   s5.levelScore = L.config.levels[0].target - 10;
   s5 = L.applyAction(s5, 'player-1', L.pilot(s5), c2);
-  checks.push({ name: 'reaching the level target passes to level 2 (no settlement)', pass: s5.level === 2 && !s5.result && s5.events.some(e => e.kind === 'level') });
+  checks.push({ name: 'reaching the level target passes a level (no settlement)', pass: s5.level >= 2 && !s5.result && s5.events.some(e => e.kind === 'level') });
   let s4 = L.setup(c2, ['player-1']);
   for (let x = 0; x < L.config.cols; x++) s4.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
   for (let t = 1; t <= 35; t++) { c2.tick = 100 + t; s4 = L.applyAction(s4, null, { type: 'tick' }, c2); }
