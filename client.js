@@ -35,8 +35,8 @@ function boardCellAt(wx, wz) {
   return (x >= 0 && x < L.config.cols && z >= 0 && z < L.config.boardRows) ? { x, z } : null;
 }
 
-function begin() { audio.unlock(); if (!running) { running = true; ui.card.hidden = true; } else if (state.result) send({ type: 'restart' }); }
-function send(action) { ctx.now = ctx.tick * 1000 / L.meta.tickRate; if (L.validateAction(state, state.selfId, action, ctx)) state = L.applyAction(state, state.selfId, action, ctx); }
+function begin() { audio.unlock(); if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
+function send(action) { ctx.now = ctx.tick * 1000 / L.meta.tickRate; if (L.validateAction(state, state.selfId, action, ctx)) { state = L.applyAction(state, state.selfId, action, ctx); if (action.type === 'restart') { lastEvent = 0; selected = null; } } }
 function tapCell(cell) {
   if (!cell) { selected = null; return; }
   cursor = { ...cell };
