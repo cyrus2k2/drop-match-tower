@@ -1,9 +1,11 @@
-// Drop Match Tower — deterministic logic, v5 (levels + power-up items, user spec 2026-12-02 22:49).
+// Drop Match Tower — deterministic logic, v6 (ENDLESS levels + power-up items).
 // Top: an empty tower that RANDOM BLOCKS RAIN INTO; higher levels rain faster.
 // Bottom: match-3 board (drag/tap to swap adjacent blocks, 3+ of a color clears).
 // Clears pull the tower's bottom block in the same column down into the board as refill.
 // A completely full tower row vanishes. PASS A LEVEL by emptying the tower or reaching
-// its target score; the game ends only on top-out (loss) or beating level 5 (win).
+// its target score; levels go on FOREVER (v6, user spec 2026-12-03) — beyond level 5 the
+// target keeps rising +600 per level and the rain keeps speeding up to a floor of
+// 8 ticks. The game ends only on top-out (loss); there is no final win.
 //
 // ITEMS (v5): some blocks are power-ups (bomb / left / right / up / down / shuffle).
 // An item block is a WILDCARD for matching: any line of 3+ whose non-item blocks share
@@ -27,12 +29,16 @@ export const config = {
     { target: 3800, spawn: 12 },
   ],
   targetScore: 1400, // level-1 target, kept for HUD compatibility
+  beyondTargetStep: 600, // v6 endless: each level past 5 adds this to the target
+  beyondSpawnMin: 8, // v6 endless: rain interval floor (ticks) past level 5
   lineScore: 150, cellScore: 10,
   clearPassMinRain: 8, // tower must have received at least this many rain blocks before an empty tower counts as a pass
   itemTypes: ['bomb', 'left', 'right', 'up', 'down', 'shuffle'],
   itemChance: 0.08, // chance a fresh block (board refill or rain) carries an item
-  // Winning campaign route for the fixed seed, precomputed offline (the game is fully
-  // deterministic): [tick, x1, z1, x2, z2] per swap. Regenerate + re-verify on any logic change.
+  // Endless-mode demonstration route for the fixed seed, precomputed offline (the game
+  // is fully deterministic): [tick, x1, z1, x2, z2] per swap; it plays through levels
+  // 1-7 and reaches level 8 alive at tick 495 (99 swaps). Regenerate + re-verify on any
+  // logic change.
   route: [
     [5,3,1,4,1],
     [10,5,4,5,5],
@@ -94,9 +100,56 @@ export const config = {
     [290,0,2,1,2],
     [295,0,0,0,1],
     [300,4,0,4,1],
-    [305,4,0,4,1]
+    [305,4,0,4,1],
+    [310,4,4,4,5],
+    [315,3,0,3,1],
+    [320,2,0,3,0],
+    [325,1,2,2,2],
+    [330,2,2,3,2],
+    [335,3,0,3,1],
+    [340,1,0,1,1],
+    [345,2,3,3,3],
+    [350,2,3,3,3],
+    [355,3,3,3,4],
+    [360,4,2,5,2],
+    [365,2,0,3,0],
+    [370,2,0,2,1],
+    [375,0,0,1,0],
+    [380,2,0,2,1],
+    [385,0,3,1,3],
+    [390,1,2,2,2],
+    [395,1,1,2,1],
+    [400,2,3,2,4],
+    [405,1,1,1,2],
+    [410,1,2,1,3],
+    [415,1,0,1,1],
+    [420,2,3,2,4],
+    [425,2,5,3,5],
+    [430,3,0,3,1],
+    [435,4,0,5,0],
+    [440,2,4,3,4],
+    [445,1,3,2,3],
+    [450,2,2,2,3],
+    [455,2,3,3,3],
+    [460,1,3,2,3],
+    [465,2,3,3,3],
+    [470,0,4,1,4],
+    [475,2,0,2,1],
+    [480,2,3,3,3],
+    [485,4,0,4,1],
+    [490,4,0,4,1],
+    [495,0,2,0,3],
   ],
 };
+
+// Level parameters: the first five levels use the table; beyond that the game is
+// endless — target = 3800 + (level-5)*600, spawn interval shrinks 12,11,10,9 then
+// holds at the 8-tick floor.
+export function levelFor(level) {
+  if (level <= config.levels.length) return config.levels[level - 1];
+  const past = level - config.levels.length, last = config.levels[config.levels.length - 1];
+  return { target: last.target + past * config.beyondTargetStep, spawn: Math.max(config.beyondSpawnMin, last.spawn - past) };
+}
 
 function rngNext(state) {
   state.rngState = (Math.imul(state.rngState, 1664525) + 1013904223) >>> 0;
@@ -322,20 +375,17 @@ function clearFullWellRows(state, emit) {
 function addScore(state, pts) { state.score += pts; state.levelScore += pts; }
 
 function passLevel(state, emit, how) {
-  if (state.level >= config.levels.length) {
-    state.result = 'win'; state.phase = 'win'; emit({ kind: 'win', how });
-    return;
-  }
+  // Endless (v6): passing a level NEVER ends the game — just advance, forever.
   state.level++;
   state.levelScore = 0;
   state.rained = 0;
-  state.spawnIn = config.levels[state.level - 1].spawn;
+  state.spawnIn = levelFor(state.level).spawn;
   emit({ kind: 'level', level: state.level, how });
 }
 
 function checkPass(state, emit) {
   if (state.result) return;
-  const lv = config.levels[state.level - 1];
+  const lv = levelFor(state.level);
   if (state.levelScore >= lv.target) return passLevel(state, emit, 'score');
   if (state.rained >= config.clearPassMinRain && wellCount(state) === 0) return passLevel(state, emit, 'clear');
 }
@@ -431,7 +481,7 @@ export function setup(ctx, players) {
     selfId: players[0], players: {}, phase: 'playing', result: null,
     tick: 0, seed: 20261202, rngState: 20261202,
     board: null, items: null, well: null, wellItems: null, score: 0, levelScore: 0, level: 1, rained: 0,
-    spawnIn: config.levels[0].spawn, moves: 0, best: 0, events: [], eventSeq: 0,
+    spawnIn: levelFor(1).spawn, moves: 0, best: 0, events: [], eventSeq: 0,
   };
   for (const id of players) state.players[id] = { id, x: config.W / 2, z: 15, connected: true };
   state.board = genBoard(state);
@@ -461,7 +511,7 @@ export function applyAction(state, playerId, action, ctx) {
   if (action.type === 'tick') {
     state.tick = ctx.tick;
     if (--state.spawnIn <= 0) {
-      state.spawnIn = config.levels[state.level - 1].spawn;
+      state.spawnIn = levelFor(state.level).spawn;
       rain(state, emit);
     }
     return state;
@@ -514,9 +564,10 @@ export function pilot(state) {
 }
 
 export function referenceRoute() {
-  // The embedded route was generated by playing the campaign with pilot() on this
-  // exact logic; replaying it reproduces the win deterministically (verified locally
-  // and by openmotion_game_simulate). Generating it live would risk the GameRuntime
-  // 50 ms budget, so — like Ring Sort's precomputed solutions — it ships as data.
+  // The embedded route was generated by playing with pilot() on this exact logic;
+  // replaying it reaches level 8 alive deterministically (verified locally and by
+  // openmotion_game_simulate) — in endless mode that, not a win, is the reference
+  // outcome. Generating it live would risk the GameRuntime 50 ms budget, so — like
+  // Ring Sort's precomputed solutions — it ships as data.
   return config.route.map(([tick, x1, z1, x2, z2]) => ({ fromTick: tick, toTick: tick, action: { type: 'swap', x1, z1, x2, z2 } }));
 }

@@ -4,8 +4,8 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Pass each level by emptying the tower OR reaching its target score. A rain block landing on a full column loses. Beat level 5 to win!', start: 'Tap to play', win: 'You beat all 5 levels! 🎉', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。方块跌落一列已满嘅塔顶就输；打爆第 5 关就通关！', start: '点击开始', win: '通关！五关全过 🎉', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -289,7 +289,7 @@ function draw() {
   }
   // Keyboard cursor
   if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.59), sz(boardCellZ(cursor.z) - 0.59), 1.18 * scale, 1.18 * scale, 0.26 * scale); g.stroke(); }
-  const lvCfg = L.config.levels[state.level - 1] || L.config.levels[L.config.levels.length - 1];
+  const lvCfg = L.levelFor(state.level);
   ui.hud.textContent = T === STRINGS['zh-CN']
     ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · Best ${state.best}`
     : `Level ${state.level} · ${state.levelScore}/${lvCfg.target} · Total ${state.score} · Best ${state.best}`;
@@ -333,6 +333,10 @@ function runSelfTests() {
   s5.levelScore = L.config.levels[0].target - 10;
   s5 = L.applyAction(s5, 'player-1', L.pilot(s5), c2);
   checks.push({ name: 'reaching the level target passes a level (no settlement)', pass: s5.level >= 2 && !s5.result && s5.events.some(e => e.kind === 'level') });
+  let s6 = L.setup(c2, ['player-1']);
+  s6.level = 5; s6.levelScore = L.levelFor(5).target - 10;
+  s6 = L.applyAction(s6, 'player-1', L.pilot(s6), c2);
+  checks.push({ name: 'endless: passing level 5 goes to level 6 (no win), and levels past 5 keep rising', pass: s6.level >= 6 && !s6.result && L.levelFor(6).target === 4400 && L.levelFor(6).spawn === 11 && L.levelFor(12).spawn === 8 });
   let s4 = L.setup(c2, ['player-1']);
   for (let x = 0; x < L.config.cols; x++) s4.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
   for (let t = 1; t <= 35; t++) { c2.tick = 100 + t; s4 = L.applyAction(s4, null, { type: 'tick' }, c2); }
