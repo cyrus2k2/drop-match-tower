@@ -1,10 +1,11 @@
-// Drop Match Tower — portrait Canvas client. Top: Tetris-like stacking well.
-// Bottom: match-3 board. Clears below pull well blocks down; full well rows clear.
+// Drop Match Tower — portrait Canvas client. Top: an empty tower that fills with the
+// blocks cleared below (same column). Bottom: match-3 board, drag or tap to swap.
+// A full tower row vanishes for bonus; if the tower stacks to the top, you lose.
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Bottom: swap two adjacent blocks to match 3+. Clears pull blocks down from the tower above — a full tower row clears for bonus. If the tower stacks to the top, you lose. Reach 1000 points to win!', start: 'Tap to play', win: 'Target reached!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '下半屏：交换相邻方块凑三连消除。消除会把上方塔里同列最底的方块拉下来补位；塔里一整行填满就整行消除加分。塔堆到顶就输，先攒满 1000 分获胜！', start: '点击开始', win: '达标获胜！', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '堆叠塔', match: '消消乐' },
+  en: { title: 'Drop Match Tower', goal: 'Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. The blocks you clear fly UP into the empty tower above at the same column and stack there — a completely full tower row vanishes for +150. If the tower stacks to the very top, you lose. Reach 1000 points to win!', start: 'Tap to play', win: 'Target reached!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除。消咗嘅方块会飞上去上面座空塔嘅相同列堆起；塔里一整行填满就成行消失 +150。堆到塔顶就输，先攒满 1000 分获胜！', start: '点击开始', win: '达标获胜！', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -24,8 +25,8 @@ addEventListener('resize', resize); resize();
 const sx = x => ox + x * scale, sz = z => oy + z * scale;
 
 // Layout in world units.
-const CELL = 1.04, GX = (L.config.W - CELL * L.config.cols) / 2;
-const WELL_Z = 1.5, WELL_H = 0.82, BOARD_Z = 9.45, BOARD_H = 0.92;
+const CELL = 1.34, GX = (L.config.W - CELL * L.config.cols) / 2;
+const WELL_Z = 1.15, WELL_H = 0.74, BOARD_Z = 8.12, BOARD_H = 1.14;
 const cellCenterX = x => GX + (x + 0.5) * CELL;
 const wellCellZ = r => WELL_Z + (r + 0.5) * WELL_H;
 const boardCellZ = z => BOARD_Z + (z + 0.5) * BOARD_H;
@@ -44,10 +45,30 @@ function tapCell(cell) {
   if (Math.abs(selected.x - cell.x) + Math.abs(selected.z - cell.z) === 1) { send({ type: 'swap', x1: selected.x, z1: selected.z, x2: cell.x, z2: cell.z }); selected = null; }
   else selected = cell;
 }
+// Drag to swap: press a block and drag toward a neighbour — the swap fires once the
+// drag crosses a threshold. A plain tap keeps the tap-two-blocks behaviour.
+let drag = null;
 canvas.addEventListener('pointerdown', e => {
   if (!running || state.result) return begin();
   const wx = (e.clientX * dpr - ox) / scale, wz = (e.clientY * dpr - oy) / scale;
-  tapCell(boardCellAt(wx, wz));
+  const cell = boardCellAt(wx, wz);
+  drag = cell ? { ...cell, px: e.clientX, py: e.clientY, fired: false } : null;
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || drag.fired || !running || state.result) return;
+  const dxw = (e.clientX - drag.px) * dpr / scale, dzw = (e.clientY - drag.py) * dpr / scale;
+  if (Math.abs(dxw) < CELL * 0.35 && Math.abs(dzw) < BOARD_H * 0.35) return;
+  const horiz = Math.abs(dxw) / CELL >= Math.abs(dzw) / BOARD_H;
+  const nx = drag.x + (horiz ? Math.sign(dxw) : 0), nz = drag.z + (horiz ? 0 : Math.sign(dzw));
+  drag.fired = true; selected = null;
+  if (nx >= 0 && nz >= 0 && nx < L.config.cols && nz < L.config.boardRows) { cursor = { x: nx, z: nz }; send({ type: 'swap', x1: drag.x, z1: drag.z, x2: nx, z2: nz }); }
+});
+canvas.addEventListener('pointerup', e => {
+  if (drag && !drag.fired && running && !state.result) {
+    const wx = (e.clientX * dpr - ox) / scale, wz = (e.clientY * dpr - oy) / scale;
+    tapCell(boardCellAt(wx, wz));
+  }
+  drag = null;
 });
 addEventListener('keydown', e => {
   if (e.code === 'Enter' || (e.code === 'Space' && (!running || state.result))) { e.preventDefault(); return begin(); }
@@ -111,20 +132,20 @@ function draw() {
   g.fillText('▲ ' + T.tower + (maxH >= 7 ? ' !' : ''), sx(GX - 0.05), sz(WELL_Z - 0.12));
   for (let r = 0; r < L.config.wellRows; r++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.well[r][x]; if (c == null) continue;
-    block(cellCenterX(x) - 0.4, wellCellZ(r) - 0.4, c, 0.8, 0.18);
+    block(cellCenterX(x) - 0.35, wellCellZ(r) - 0.35, c, 0.7, 0.16);
   }
   // Divider
-  g.strokeStyle = PAL.line; g.lineWidth = 0.045 * scale; g.beginPath(); g.moveTo(sx(0.35), sz(9.18)); g.lineTo(sx(L.config.W - 0.35), sz(9.18)); g.stroke();
-  g.fillStyle = '#9aa3af'; g.font = `700 ${0.32 * scale}px system-ui`; g.fillText('▼ ' + T.match, sx(GX - 0.05), sz(BOARD_Z - 0.14));
+  g.strokeStyle = PAL.line; g.lineWidth = 0.045 * scale; g.beginPath(); g.moveTo(sx(0.35), sz(7.9)); g.lineTo(sx(L.config.W - 0.35), sz(7.9)); g.stroke();
+  g.fillStyle = '#9aa3af'; g.font = `700 ${0.32 * scale}px system-ui`; g.fillText('▼ ' + T.match, sx(GX - 0.05), sz(BOARD_Z - 0.16));
   // Match board
   for (let z = 0; z < L.config.boardRows; z++) for (let x = 0; x < L.config.cols; x++) {
     const c = state.board[z][x]; if (c == null) continue;
     const isSel = selected && selected.x === x && selected.z === z;
-    block(cellCenterX(x) - 0.44, boardCellZ(z) - 0.44, c, 0.88, 0.2);
-    if (isSel) { g.strokeStyle = '#ffd166'; g.lineWidth = 0.09 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(x) - 0.48), sz(boardCellZ(z) - 0.48), 0.96 * scale, 0.96 * scale, 0.22 * scale); g.stroke(); }
+    block(cellCenterX(x) - 0.53, boardCellZ(z) - 0.53, c, 1.06, 0.22);
+    if (isSel) { g.strokeStyle = '#ffd166'; g.lineWidth = 0.09 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(x) - 0.57), sz(boardCellZ(z) - 0.57), 1.14 * scale, 1.14 * scale, 0.24 * scale); g.stroke(); }
   }
   // Keyboard cursor
-  if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.5), sz(boardCellZ(cursor.z) - 0.5), 1.0 * scale, 1.0 * scale, 0.24 * scale); g.stroke(); }
+  if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.59), sz(boardCellZ(cursor.z) - 0.59), 1.18 * scale, 1.18 * scale, 0.26 * scale); g.stroke(); }
   ui.hud.textContent = `${T.score} ${state.score}/${L.config.targetScore} · Best ${state.best}`;
   if (debug) { g.fillStyle = '#0f0'; g.font = `${12 * dpr}px monospace`; g.fillText(`fps ${fps} tick ${state.tick} wellMax ${maxH}`, 8 * dpr, canvas.height - 8 * dpr); }
 }
@@ -133,17 +154,16 @@ function runSelfTests() {
   const checks = [];
   const c2 = { tick: 0, now: 0 };
   const s = L.setup(c2, ['player-1']);
-  checks.push({ name: 'initial board has no matches but has a legal swap', pass: L.findMatches(s.board).length === 0 && !!L.findSwap(s.board) });
+  checks.push({ name: 'initial board has no matches but has a legal swap, tower empty', pass: L.findMatches(s.board).length === 0 && !!L.findSwap(s.board) && L.wellCount(s) === 0 });
   checks.push({ name: 'non-adjacent swap rejected', pass: L.swapMakesMatch(s.board, 0, 0, 3, 3) === false });
   checks.push({ name: 'pilot finds a swap on the opening board', pass: L.pilot(s).type === 'swap' });
-  let s3 = L.setup(c2, ['player-1']); let spawned = false;
-  for (let t = 1; t <= 60 && !spawned; t++) { c2.tick = t; s3 = L.applyAction(s3, null, { type: 'tick' }, c2); spawned = L.summarize(s3).objects > L.config.cols * L.config.boardRows; }
-  checks.push({ name: 'well receives falling blocks over time', pass: spawned });
+  let s3 = L.setup(c2, ['player-1']);
+  s3 = L.applyAction(s3, 'player-1', L.pilot(s3), c2);
+  checks.push({ name: 'cleared blocks fly up into the tower', pass: L.wellCount(s3) >= 3 });
   let s4 = L.setup(c2, ['player-1']);
   for (let x = 0; x < L.config.cols; x++) s4.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
-  let lined = false;
-  for (let t = 1; t <= 60 && !lined; t++) { c2.tick = 100 + t; s4 = L.applyAction(s4, null, { type: 'tick' }, c2); lined = s4.events.some(e => e.kind === 'line') && s4.score >= L.config.lineScore; }
-  checks.push({ name: 'a full well row clears for bonus points', pass: lined });
+  s4 = L.applyAction(s4, 'player-1', L.pilot(s4), c2);
+  checks.push({ name: 'a full tower row vanishes for bonus points', pass: s4.events.some(e => e.kind === 'line') && s4.score >= L.config.lineScore });
   return { pass: checks.every(c => c.pass), checks };
 }
 

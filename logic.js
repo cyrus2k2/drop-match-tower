@@ -1,14 +1,16 @@
-// Drop Match Tower — deterministic logic for a split-screen hybrid puzzle.
-// Bottom: match-3 board (cols x boardRows). Top: Tetris-like stacking well (cols x wellRows).
-// Link rule: match-3 clears pull the bottom block of the same well column down into the board.
-// A completely full well row clears like a Tetris line. Well stacks to the top = loss.
-// Reach config.targetScore = win. All randomness comes from the seeded RNG in state.
+// Drop Match Tower — deterministic logic, v3 (mechanics as specified by the user, 2026-12-02).
+// Bottom: match-3 board (cols x boardRows), drag/tap to swap adjacent blocks, 3+ of a color clears.
+// The blocks cleared by the player's swap drop UP into the tower above at the same column
+// and stack there (cascade bonus clears score but do not fly up). A completely full tower
+// row disappears (bonus). If the tower stacks to the very top without completing a row,
+// the player loses. Reach config.targetScore to win. The tower starts EMPTY and never
+// generates blocks on its own; it is fed only by the clears below.
 
 export const meta = { id: 'drop-match-tower', minPlayers: 1, maxPlayers: 1, tickRate: 30, serverTick: true };
 
 export const config = {
   W: 9, H: 16,
-  cols: 8, boardRows: 6, wellRows: 9,
+  cols: 6, boardRows: 6, wellRows: 9,
   colors: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#9b5de5'],
   targetScore: 1000,
   lineScore: 150, cellScore: 10,
@@ -31,10 +33,22 @@ export function findMatches(b) {
 function swapped(b, x1, z1, x2, z2) {
   const c = b.map(r => r.slice()); const t = c[z1][x1]; c[z1][x1] = c[z2][x2]; c[z2][x2] = t; return c;
 }
+function runLen(b, x, z, dx, dz) {
+  const c = b[z][x]; let n = 0, cx = x + dx, cz = z + dz;
+  while (cx >= 0 && cz >= 0 && cx < config.cols && cz < config.boardRows && b[cz][cx] === c) { n++; cx += dx; cz += dz; }
+  return n;
+}
+function cellInMatch(b, x, z) {
+  if (b[z][x] == null) return false;
+  return runLen(b, x, z, 1, 0) + runLen(b, x, z, -1, 0) >= 2 || runLen(b, x, z, 0, 1) + runLen(b, x, z, 0, -1) >= 2;
+}
 export function swapMakesMatch(b, x1, z1, x2, z2) {
   if (x2 < 0 || z2 < 0 || x2 >= config.cols || z2 >= config.boardRows) return false;
   if (Math.abs(x1 - x2) + Math.abs(z1 - z2) !== 1) return false;
-  return findMatches(swapped(b, x1, z1, x2, z2)).length > 0;
+  // A swap can only create matches through the two moved cells — check just those runs
+  // (keeps pilot/route generation far inside the GameRuntime 50 ms budget).
+  const c = swapped(b, x1, z1, x2, z2);
+  return cellInMatch(c, x1, z1) || cellInMatch(c, x2, z2);
 }
 export function findSwap(b) {
   for (let z = 0; z < config.boardRows; z++) for (let x = 0; x < config.cols; x++)
@@ -44,8 +58,9 @@ export function findSwap(b) {
 
 function genBoard(state) {
   const { cols, boardRows } = config;
+  let b = null;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const b = [];
+    b = [];
     for (let z = 0; z < boardRows; z++) { b.push([]); for (let x = 0; x < cols; x++) {
       let c; do { c = rngColor(state); } while ((x >= 2 && b[z][x - 1] === c && b[z][x - 2] === c) || (z >= 2 && b[z - 1][x] === c && b[z - 2][x] === c));
       b[z].push(c);
@@ -60,15 +75,15 @@ export function wellHeight(state, col) {
   return h;
 }
 export function wellMax(state) { let m = 0; for (let x = 0; x < config.cols; x++) m = Math.max(m, wellHeight(state, x)); return m; }
+export function wellCount(state) { let n = 0; for (const row of state.well) for (const c of row) if (c != null) n++; return n; }
 
-// Take the bottom block of a well column; blocks above settle one cell down. Returns color or null.
-function wellPull(state, col) {
-  const { wellRows } = config, w = state.well;
-  if (w[wellRows - 1][col] == null) return null;
-  const c = w[wellRows - 1][col];
-  for (let r = wellRows - 1; r > 0; r--) w[r][col] = w[r - 1][col];
-  w[0][col] = null;
-  return c;
+// A cleared block drops into the tower at the same column, landing on top of that
+// column's stack. Returns false when the column is already full to the top (loss).
+function towerPush(state, col, color) {
+  const h = wellHeight(state, col);
+  if (h >= config.wellRows) return false;
+  state.well[config.wellRows - 1 - h][col] = color;
+  return true;
 }
 
 function clearFullWellRows(state, emit) {
@@ -78,7 +93,7 @@ function clearFullWellRows(state, emit) {
     if (w[r].every(c => c != null)) {
       cleared++;
       for (let x = 0; x < cols; x++) { for (let rr = r; rr > 0; rr--) w[rr][x] = w[rr - 1][x]; w[0][x] = null; }
-      r++; // recheck same row after the shift
+      r++; // recheck the same row after the shift
     }
   }
   if (cleared) { state.score += cleared * config.lineScore; emit({ kind: 'line', lines: cleared }); }
@@ -88,23 +103,34 @@ function clearFullWellRows(state, emit) {
 function resolveBoard(state, emit) {
   const { cols, boardRows } = config;
   let chain = 0;
-  for (let iter = 0; iter < 14; iter++) {
+  for (let iter = 0; iter < 14 && !state.result; iter++) {
     const cells = findMatches(state.board);
     if (!cells.length) break;
     chain++;
     state.score += cells.length * config.cellScore * chain;
     emit({ kind: 'match', cells: cells.length, chain });
-    const clearedCols = new Set(cells.map(([x]) => x));
+    // The blocks cleared by the player's own swap (chain 1) fly up into the tower at
+    // the same columns; cascade clears are bonus score only.
+    const byCol = new Map();
+    for (const [x, z] of cells) { if (!byCol.has(x)) byCol.set(x, []); byCol.get(x).push([z, state.board[z][x]]); }
+    for (const [x, list] of chain === 1 ? byCol : []) {
+      list.sort((a, b) => b[0] - a[0]);
+      for (const [, color] of list) {
+        if (!towerPush(state, x, color)) { state.result = 'loss'; state.phase = 'loss'; emit({ kind: 'topout', col: x }); break; }
+      }
+      if (state.result) break;
+    }
+    if (state.result) break;
+    clearFullWellRows(state, emit);
     for (const [x, z] of cells) state.board[z][x] = null;
-    // Gravity inside the board, then refill from the top: well blocks first, fresh blocks after.
+    // Board gravity + refill with fresh blocks (board's own refill, not tower rain).
     for (let x = 0; x < cols; x++) {
       const stack = [];
       for (let z = boardRows - 1; z >= 0; z--) if (state.board[z][x] != null) stack.push(state.board[z][x]);
       let zi = boardRows - 1;
       for (const c of stack) state.board[zi--][x] = c;
-      while (zi >= 0) { const pulled = clearedCols.has(x) ? wellPull(state, x) : null; state.board[zi--][x] = pulled != null ? pulled : rngColor(state); }
+      while (zi >= 0) state.board[zi--][x] = rngColor(state);
     }
-    clearFullWellRows(state, emit);
     if (state.score >= config.targetScore) break;
   }
   if (!state.result && !findSwap(state.board)) {
@@ -113,22 +139,11 @@ function resolveBoard(state, emit) {
   }
 }
 
-function spawnBlock(state, emit) {
-  const col = rngInt(state, config.cols);
-  if (wellHeight(state, col) >= config.wellRows) { state.result = 'loss'; state.phase = 'loss'; emit({ kind: 'topout', col }); return; }
-  const row = config.wellRows - 1 - wellHeight(state, col);
-  state.well[row][col] = rngColor(state);
-  emit({ kind: 'spawn', col });
-  clearFullWellRows(state, emit);
-}
-
-function spawnInterval(state) { return state.tick < 900 ? 30 : 22; }
-
 export function setup(ctx, players) {
   const state = {
     selfId: players[0], players: {}, phase: 'playing', result: null,
     tick: 0, seed: 20261202, rngState: 20261202,
-    board: null, well: null, score: 0, moves: 0, best: 0, spawnIn: 45, events: [], eventSeq: 0,
+    board: null, well: null, score: 0, moves: 0, best: 0, events: [], eventSeq: 0,
   };
   for (const id of players) state.players[id] = { id, x: config.W / 2, z: 15, connected: true };
   state.board = genBoard(state);
@@ -140,7 +155,7 @@ export function validateAction(state, playerId, action) {
   if (!action || typeof action.type !== 'string') return false;
   if (action.type === 'tick' || action.type === 'wait') return true;
   if (state.result) return action.type === 'restart';
-  if (action.type === 'restart' || action.type === 'undo') return action.type === 'restart';
+  if (action.type === 'restart') return true;
   if (action.type === 'swap') return swapMakesMatch(state.board, action.x1, action.z1, action.x2, action.z2);
   return false;
 }
@@ -154,8 +169,7 @@ export function applyAction(state, playerId, action, ctx) {
   if (state.result) return state;
   if (action.type === 'tick') {
     state.tick = ctx.tick;
-    if (--state.spawnIn <= 0) { spawnBlock(state, emit); state.spawnIn = spawnInterval(state); }
-    if (!state.result && state.score >= config.targetScore) { state.result = 'win'; state.phase = 'win'; emit({ kind: 'win' }); }
+    if (state.score >= config.targetScore) { state.result = 'win'; state.phase = 'win'; emit({ kind: 'win' }); }
     return state;
   }
   if (action.type === 'swap') {
@@ -172,21 +186,24 @@ export function applyAction(state, playerId, action, ctx) {
 export function isGameOver(state) { return { over: !!state.result, winners: state.result === 'win' ? [state.selfId] : [] }; }
 export function viewFor(state) { return state; }
 export function summarize(state) {
-  let objects = 0; for (const row of state.well) for (const c of row) if (c != null) objects++;
-  return { phase: state.phase, score: state.score, moves: state.moves, wellMax: wellMax(state), tick: state.tick, objects: objects + config.cols * config.boardRows };
+  return { phase: state.phase, score: state.score, moves: state.moves, wellMax: wellMax(state), tick: state.tick, objects: wellCount(state) + config.cols * config.boardRows };
 }
 
-// Competent player: play the matching swap that clears the most cells, preferring
-// columns whose well stacks are tallest (pulls the tower down fastest).
+// Competent player: spread clears across tower columns — a tower row can only
+// complete when every column has received blocks, so covering the emptiest tower
+// columns is worth more than raw clear size; then prefer bigger clears.
 export function pilot(state) {
   if (state.result) return { type: 'wait' };
+  const maxH = wellMax(state);
   let best = null, bestScore = -1;
   for (let z = 0; z < config.boardRows; z++) for (let x = 0; x < config.cols; x++)
     for (const [dx, dz] of [[1, 0], [0, 1]]) {
       const x2 = x + dx, z2 = z + dz;
       if (!swapMakesMatch(state.board, x, z, x2, z2)) continue;
-      const n = findMatches(swapped(state.board, x, z, x2, z2)).length;
-      const s = n * 100 + (wellHeight(state, x) + wellHeight(state, x2)) * 6;
+      const cells = findMatches(swapped(state.board, x, z, x2, z2));
+      const colsHit = new Set(cells.map(([cx]) => cx));
+      let cover = 0; for (const cx of colsHit) cover += (maxH - wellHeight(state, cx));
+      const s = cover * 40 + cells.length * 10;
       if (s > bestScore) { bestScore = s; best = { type: 'swap', x1: x, z1: z, x2, z2 }; }
     }
   return best || { type: 'wait' };
