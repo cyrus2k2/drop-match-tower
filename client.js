@@ -37,6 +37,7 @@ function boardCellAt(wx, wz) {
 
 let lastInputAt = performance.now(), hintSwap = null, hintAt = 0;
 const floaters = []; // floating score text (presentation only): { text, wx, wz, born, big }
+const fx = [];       // item visual effects (presentation only): { type, zone, x, z, dir, born }
 function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
 function send(action) {
   if (action.type === 'swap') { lastInputAt = performance.now(); hintSwap = null; }
@@ -178,7 +179,16 @@ function onEvent(e) {
     floaters.push({ text: '+' + (e.cells || 0) * 10 * (e.chain || 1), wx: L.config.W / 2 + (Math.random() - 0.5) * 1.6, wz: BOARD_Z + 2.2, born: performance.now(), big: false });
     if ((e.chain || 1) >= 2) floaters.push({ text: (T === STRINGS['zh-CN'] ? '连锁 ×' : 'COMBO ×') + e.chain, wx: L.config.W / 2, wz: BOARD_Z + 1.1, born: performance.now(), big: true });
   }
-  if (e.kind === 'spawn') { audio.blip(990, 0.14, 'triangle', 0.07, 220); floaters.push({ text: '★', wx: L.config.W / 2, wz: BOARD_Z + 3.4, born: performance.now(), big: true }); }
+  if (e.kind === 'spawn') { audio.blip(990, 0.14, 'triangle', 0.07, 220); floaters.push({ text: '★', wx: L.config.W / 2, wz: BOARD_Z + 3.4, born: performance.now(), big: true }); if (e.x != null) fx.push({ type: 'spawn', zone: 'board', x: e.x, z: e.z, born: performance.now() }); }
+  if (e.kind === 'item' && e.x != null) {
+    const t = e.item, nowFx = performance.now();
+    if (t === 'bomb') fx.push({ type: 'bomb', zone: e.zone, x: e.x, z: e.z, born: nowFx });
+    else if (t === 'left') fx.push({ type: 'beamH', zone: e.zone, x: e.x, z: e.z, dir: -1, born: nowFx });
+    else if (t === 'right') fx.push({ type: 'beamH', zone: e.zone, x: e.x, z: e.z, dir: 1, born: nowFx });
+    else if (t === 'up') fx.push({ type: 'beamV', zone: e.zone, x: e.x, z: e.z, dir: -1, born: nowFx });
+    else if (t === 'down') fx.push({ type: 'beamV', zone: e.zone, x: e.x, z: e.z, dir: 1, born: nowFx });
+    else if (t === 'shuffle') fx.push({ type: 'shuffle', zone: e.zone, x: e.x, z: e.z, born: nowFx });
+  }
   if (e.kind === 'item') {
     if (e.item === 'bomb') audio.blip(95, 0.38, 'sawtooth', 0.1, -45);
     else if (e.item === 'shuffle') { audio.blip(420, 0.1, 'triangle', 0.07, 260); setTimeout(() => audio.blip(680, 0.12, 'triangle', 0.07, -220), 80); }
@@ -323,6 +333,47 @@ function draw() {
     g.restore();
   }
   g.textAlign = 'left';
+  // Item visual effects: bomb shockwave, directional beams, shuffle swirl, spawn burst.
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i], age = nowMs - f.born, dur = f.type === 'spawn' ? 450 : f.type === 'shuffle' ? 420 : 340;
+    if (age > dur) { fx.splice(i, 1); continue; }
+    const p = age / dur, fade = 1 - p;
+    const cxw = cellCenterX(f.x), czw = f.zone === 'well' ? wellCellZ(f.z) : boardCellZ(f.z), k = f.zone === 'well' ? 0.7 : 1;
+    g.save();
+    if (f.type === 'bomb') {
+      g.globalAlpha = 0.55 * fade; g.fillStyle = '#ffd94a';
+      g.beginPath(); g.arc(sx(cxw), sz(czw), (0.4 + 1.5 * p) * k * scale, 0, 7); g.fill();
+      g.globalAlpha = fade; g.strokeStyle = '#fff3c4'; g.lineWidth = 0.12 * scale;
+      g.beginPath(); g.arc(sx(cxw), sz(czw), (0.3 + 1.9 * p) * k * scale, 0, 7); g.stroke();
+      g.strokeStyle = '#ffb703'; g.lineWidth = 0.07 * scale;
+      for (let sIdx = 0; sIdx < 8; sIdx++) {
+        const a = sIdx * Math.PI / 4 + 0.4, r0 = (0.5 + 1.2 * p) * k, r1 = r0 + 0.35 * k * fade;
+        g.beginPath(); g.moveTo(sx(cxw + Math.cos(a) * r0), sz(czw + Math.sin(a) * r0)); g.lineTo(sx(cxw + Math.cos(a) * r1), sz(czw + Math.sin(a) * r1)); g.stroke();
+      }
+    } else if (f.type === 'beamH' || f.type === 'beamV') {
+      const horiz = f.type === 'beamH';
+      const maxLen = horiz ? (f.dir > 0 ? L.config.cols - 1 - f.x : f.x) + 0.5 : (f.dir > 0 ? (f.zone === 'well' ? L.config.wellRows : L.config.boardRows) - 1 - f.z : f.z) + 0.5;
+      const len = maxLen * Math.min(1, p * 1.6) * k, w0 = horiz ? cxw : czw, start = w0 + f.dir * 0.2 * k, end = w0 + f.dir * len;
+      for (const [hgt, alpha, col] of [[0.85, 0.30, '#ffd94a'], [0.36, 0.92, '#fff7cc']]) {
+        g.globalAlpha = alpha * fade; g.fillStyle = col;
+        if (horiz) g.fillRect(sx(Math.min(start, end)), sz(czw - hgt * k / 2), Math.abs(end - start) * scale, hgt * k * scale);
+        else g.fillRect(sx(cxw - hgt * k / 2), sz(Math.min(start, end)), hgt * k * scale, Math.abs(end - start) * scale);
+      }
+    } else if (f.type === 'shuffle') {
+      g.globalAlpha = 0.8 * fade; g.strokeStyle = '#7bf1a8'; g.lineWidth = 0.1 * scale;
+      g.beginPath(); g.arc(sx(cxw), sz(czw), (0.4 + 2.6 * p) * k * scale, p * 5, p * 5 + 4.2); g.stroke();
+      g.beginPath(); g.arc(sx(cxw), sz(czw), (0.4 + 1.8 * p) * k * scale, -p * 7, -p * 7 + 3.4); g.stroke();
+    } else if (f.type === 'spawn') {
+      g.globalAlpha = fade; g.strokeStyle = '#ffd94a'; g.lineWidth = 0.09 * scale;
+      g.beginPath(); g.arc(sx(cxw), sz(czw), (0.25 + 0.65 * p) * scale, 0, 7); g.stroke();
+      g.strokeStyle = '#fff3c4'; g.lineWidth = 0.06 * scale;
+      for (let sIdx = 0; sIdx < 4; sIdx++) {
+        const a = sIdx * Math.PI / 2 + p * 2.2, r0 = 0.35 + 0.3 * p, r1 = r0 + 0.3 * fade;
+        g.beginPath(); g.moveTo(sx(cxw + Math.cos(a) * r0), sz(czw + Math.sin(a) * r0)); g.lineTo(sx(cxw + Math.cos(a) * r1), sz(czw + Math.sin(a) * r1)); g.stroke();
+      }
+    }
+    g.restore();
+  }
   const lvCfg = L.levelFor(state.level);
   ui.hud.textContent = T === STRINGS['zh-CN']
     ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · Best ${state.best}`

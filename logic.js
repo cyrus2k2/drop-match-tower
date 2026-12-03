@@ -308,7 +308,7 @@ function fireTowerItems(state, emit, origins) {
   while (queue.length && fired.size < 20) {
     const { x, z, t } = queue.shift(), key = x + ',' + z;
     if (fired.has(key)) continue; fired.add(key);
-    emit({ kind: 'item', item: t, zone: 'well' });
+    emit({ kind: 'item', item: t, zone: 'well', x, z });
     if (t === 'shuffle') { shuffle = true; continue; }
     for (const [tx, tz] of effectTargets(x, z, cols, wellRows, t)) {
       const tk = tx + ',' + tz;
@@ -413,7 +413,7 @@ function resolveBoard(state, emit) {
     while (queue.length && fired.size < 20) {
       const { x, z, t } = queue.shift(), key = x + ',' + z;
       if (fired.has(key)) continue; fired.add(key);
-      emit({ kind: 'item', item: t, zone: 'board' });
+      emit({ kind: 'item', item: t, zone: 'board', x, z });
       if (t === 'shuffle') { shufflePending = true; continue; }
       for (const [tx, tz] of effectTargets(x, z, cols, boardRows, t)) {
         const tk = tx + ',' + tz;
@@ -442,7 +442,7 @@ function resolveBoard(state, emit) {
       spawns.push({ x: cand[0], z: cand[1], type });
     }
     for (const key of destroy) { const [x, z] = key.split(',').map(Number); state.board[z][x] = null; state.items[z][x] = null; }
-    for (const s of spawns) { state.items[s.z][s.x] = s.type; emit({ kind: 'spawn', item: s.type }); }
+    for (const s of spawns) { state.items[s.z][s.x] = s.type; emit({ kind: 'spawn', item: s.type, x: s.x, z: s.z }); }
     if (shufflePending) {
       const present = [];
       for (let z = 0; z < boardRows; z++) for (let x = 0; x < cols; x++) if (state.board[z][x] != null) present.push({ c: state.board[z][x], it: state.items[z][x] });
