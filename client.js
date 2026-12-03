@@ -4,8 +4,8 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Match 4 in one move and one block stays behind as a directional item; match 5+ and it stays as a bomb. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。一手连四，会有一只方块留低变成方向道具；连五或以上，留低嘅系炸弹。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -35,8 +35,11 @@ function boardCellAt(wx, wz) {
   return (x >= 0 && x < L.config.cols && z >= 0 && z < L.config.boardRows) ? { x, z } : null;
 }
 
-function begin() { audio.unlock(); if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
+let lastInputAt = performance.now(), hintSwap = null, hintAt = 0;
+const floaters = []; // floating score text (presentation only): { text, wx, wz, born, big }
+function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
 function send(action) {
+  if (action.type === 'swap') { lastInputAt = performance.now(); hintSwap = null; }
   ctx.now = ctx.tick * 1000 / L.meta.tickRate;
   if (!L.validateAction(state, state.selfId, action, ctx)) return;
   const prevB = state.board, prevW = state.well;
@@ -170,13 +173,18 @@ addEventListener('pointerdown', () => audio.unlock());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
 let banner = null; // transient level-pass banner { text, until }
 function onEvent(e) {
-  if (e.kind === 'match') audio.blip(560 + (e.chain || 1) * 120, 0.09);
+  if (e.kind === 'match') {
+    audio.blip(560 + (e.chain || 1) * 120, 0.09);
+    floaters.push({ text: '+' + (e.cells || 0) * 10 * (e.chain || 1), wx: L.config.W / 2 + (Math.random() - 0.5) * 1.6, wz: BOARD_Z + 2.2, born: performance.now(), big: false });
+    if ((e.chain || 1) >= 2) floaters.push({ text: (T === STRINGS['zh-CN'] ? '连锁 ×' : 'COMBO ×') + e.chain, wx: L.config.W / 2, wz: BOARD_Z + 1.1, born: performance.now(), big: true });
+  }
+  if (e.kind === 'spawn') { audio.blip(990, 0.14, 'triangle', 0.07, 220); floaters.push({ text: '★', wx: L.config.W / 2, wz: BOARD_Z + 3.4, born: performance.now(), big: true }); }
   if (e.kind === 'item') {
     if (e.item === 'bomb') audio.blip(95, 0.38, 'sawtooth', 0.1, -45);
     else if (e.item === 'shuffle') { audio.blip(420, 0.1, 'triangle', 0.07, 260); setTimeout(() => audio.blip(680, 0.12, 'triangle', 0.07, -220), 80); }
     else audio.blip(520, 0.16, 'square', 0.05, 380); // directional sweep
   }
-  if (e.kind === 'line') { audio.blip(880, 0.12); setTimeout(() => audio.blip(1174, 0.16), 70); }
+  if (e.kind === 'line') { audio.blip(880, 0.12); setTimeout(() => audio.blip(1174, 0.16), 70); floaters.push({ text: '+' + 150 * (e.lines || 1), wx: L.config.W / 2, wz: WELL_Z + 3.2, born: performance.now(), big: false }); }
   if (e.kind === 'level') { banner = { text: T === STRINGS['zh-CN'] ? `${T.pass}第 ${e.level} 关` : `${T.pass} Level ${e.level}`, until: performance.now() + 1700 }; audio.blip(740, 0.12); setTimeout(() => audio.blip(988, 0.14), 80); setTimeout(() => audio.blip(1318, 0.2), 160); }
   if (e.kind === 'shuffle') audio.blip(300, 0.15, 'triangle', 0.05, 200);
   if (e.kind === 'win' || e.kind === 'topout') { audio.blip(e.kind === 'win' ? 880 : 170, 0.45, 'triangle', 0.08, e.kind === 'win' ? 420 : -90); showEnd(); }
@@ -289,6 +297,32 @@ function draw() {
   }
   // Keyboard cursor
   if (running && !state.result) { g.strokeStyle = 'rgba(238,240,243,0.5)'; g.lineWidth = 0.05 * scale; g.beginPath(); g.roundRect(sx(cellCenterX(cursor.x) - 0.59), sz(boardCellZ(cursor.z) - 0.59), 1.18 * scale, 1.18 * scale, 0.26 * scale); g.stroke(); }
+  // Hint (Juice Fresh's TipsManager, presentation only): after 4 idle seconds,
+  // pulse the two cells of the pilot's suggested swap.
+  if (running && !paused && !state.result && performance.now() - lastInputAt > 4000) {
+    if (!hintSwap || performance.now() - hintAt > 600) { hintSwap = L.pilot(state); hintAt = performance.now(); }
+    if (hintSwap) {
+      g.save();
+      g.globalAlpha = 0.45 + 0.4 * Math.sin(nowMs / 160);
+      g.strokeStyle = '#ffd94a'; g.lineWidth = 0.09 * scale;
+      for (const [hx, hz] of [[hintSwap.x1, hintSwap.z1], [hintSwap.x2, hintSwap.z2]]) {
+        g.beginPath(); g.roundRect(sx(cellCenterX(hx) - 0.57), sz(boardCellZ(hz) - 0.57), 1.14 * scale, 1.14 * scale, 0.24 * scale); g.stroke();
+      }
+      g.restore();
+    }
+  }
+  // Floating score text.
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i], age = nowMs - f.born;
+    if (age > 950) { floaters.splice(i, 1); continue; }
+    g.save();
+    g.globalAlpha = 1 - age / 950;
+    g.fillStyle = f.big ? '#ffd94a' : '#eaf6ff';
+    g.font = `800 ${(f.big ? 0.62 : 0.4) * scale}px system-ui`; g.textAlign = 'center';
+    g.fillText(f.text, sx(f.wx), sz(f.wz - age / 950 * 0.9));
+    g.restore();
+  }
+  g.textAlign = 'left';
   const lvCfg = L.levelFor(state.level);
   ui.hud.textContent = T === STRINGS['zh-CN']
     ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · Best ${state.best}`
@@ -337,6 +371,17 @@ function runSelfTests() {
   s6.level = 5; s6.levelScore = L.levelFor(5).target - 10;
   s6 = L.applyAction(s6, 'player-1', L.pilot(s6), c2);
   checks.push({ name: 'endless: passing level 5 goes to level 6 (no win), and levels past 5 keep rising', pass: s6.level >= 6 && !s6.result && L.levelFor(6).target === 4400 && L.levelFor(6).spawn === 11 && L.levelFor(12).spawn === 8 });
+  const pat = st => { for (let z = 0; z < 6; z++) for (let x = 0; x < 6; x++) { st.board[z][x] = (x + 2 * z) % 5; st.items[z][x] = null; } };
+  let s7 = L.setup(c2, ['player-1']); pat(s7);
+  s7.board[2][0] = 0; s7.board[2][1] = 0; s7.board[2][2] = 1; s7.board[2][3] = 0; s7.board[1][2] = 0;
+  s7 = L.applyAction(s7, 'player-1', { type: 'swap', x1: 2, z1: 2, x2: 2, z2: 1 }, c2);
+  const sp7 = s7.events.filter(e => e.kind === 'spawn');
+  checks.push({ name: 'earned special: a match of 4 leaves a directional item behind', pass: sp7.length === 1 && ['left', 'right', 'up', 'down'].includes(sp7[0].item) });
+  let s8 = L.setup(c2, ['player-1']); pat(s8);
+  s8.board[2][0] = 0; s8.board[2][1] = 0; s8.board[2][2] = 1; s8.board[2][3] = 0; s8.board[2][4] = 0; s8.board[1][2] = 0;
+  s8 = L.applyAction(s8, 'player-1', { type: 'swap', x1: 2, z1: 2, x2: 2, z2: 1 }, c2);
+  const sp8 = s8.events.filter(e => e.kind === 'spawn');
+  checks.push({ name: 'earned special: a match of 5 leaves a bomb behind', pass: sp8.length === 1 && sp8[0].item === 'bomb' });
   let s4 = L.setup(c2, ['player-1']);
   for (let x = 0; x < L.config.cols; x++) s4.well[L.config.wellRows - 1][x] = x % L.config.colors.length;
   for (let t = 1; t <= 35; t++) { c2.tick = 100 + t; s4 = L.applyAction(s4, null, { type: 'tick' }, c2); }

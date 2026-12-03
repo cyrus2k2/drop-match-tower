@@ -1,4 +1,7 @@
-// Drop Match Tower — deterministic logic, v6 (ENDLESS levels + power-up items).
+// Drop Match Tower — deterministic logic, v7 (ENDLESS levels + power-up items +
+// earned specials: a matched group of 4 leaves a directional item behind, a group
+// of 5+ leaves a bomb — the match-4/match-5 creation rule from Juice Fresh, the
+// Unity match-3 kit the user supplied as reference on 2026-12-03).
 // Top: an empty tower that RANDOM BLOCKS RAIN INTO; higher levels rain faster.
 // Bottom: match-3 board (drag/tap to swap adjacent blocks, 3+ of a color clears).
 // Clears pull the tower's bottom block in the same column down into the board as refill.
@@ -37,108 +40,90 @@ export const config = {
   itemChance: 0.08, // chance a fresh block (board refill or rain) carries an item
   // Endless-mode demonstration route for the fixed seed, precomputed offline (the game
   // is fully deterministic): [tick, x1, z1, x2, z2] per swap; it plays through levels
-  // 1-7 and reaches level 8 alive at tick 495 (99 swaps). Regenerate + re-verify on any
-  // logic change.
+  // 1-7 and reaches level 8 alive at tick 405 (81 swaps, score
+  // 20390). Regenerate + re-verify on any logic change.
   route: [
     [5,3,1,4,1],
-    [10,5,4,5,5],
-    [15,2,1,3,1],
-    [20,2,1,3,1],
-    [25,3,0,3,1],
-    [30,4,1,4,2],
-    [35,3,1,3,2],
-    [40,1,0,2,0],
-    [45,2,0,3,0],
-    [50,0,2,1,2],
+    [10,4,1,5,1],
+    [15,3,3,3,4],
+    [20,0,0,1,0],
+    [25,0,1,1,1],
+    [30,0,1,1,1],
+    [35,0,0,1,0],
+    [40,5,1,5,2],
+    [45,2,4,3,4],
+    [50,0,3,1,3],
     [55,0,2,0,3],
-    [60,0,0,1,0],
-    [65,2,2,2,3],
-    [70,0,0,0,1],
-    [75,2,1,3,1],
-    [80,3,1,3,2],
-    [85,2,1,3,1],
-    [90,1,2,2,2],
-    [95,3,3,3,4],
-    [100,0,2,1,2],
-    [105,2,1,2,2],
-    [110,2,4,3,4],
-    [115,3,2,3,3],
-    [120,1,3,1,4],
-    [125,2,2,2,3],
-    [130,2,0,3,0],
-    [135,3,1,4,1],
-    [140,0,2,1,2],
-    [145,2,0,3,0],
-    [150,2,1,2,2],
-    [155,3,2,4,2],
-    [160,3,0,3,1],
-    [165,2,1,2,2],
-    [170,2,0,2,1],
-    [175,1,2,2,2],
-    [180,3,3,3,4],
-    [185,1,0,1,1],
-    [190,1,2,1,3],
-    [195,2,0,3,0],
-    [200,0,0,1,0],
-    [205,1,0,1,1],
-    [210,1,1,2,1],
-    [215,4,3,5,3],
-    [220,3,3,3,4],
-    [225,1,2,2,2],
-    [230,2,3,2,4],
-    [235,3,1,3,2],
-    [240,4,2,5,2],
+    [60,0,3,1,3],
+    [65,2,3,2,4],
+    [70,2,0,2,1],
+    [75,1,0,1,1],
+    [80,1,1,2,1],
+    [85,2,0,2,1],
+    [90,2,0,2,1],
+    [95,0,0,1,0],
+    [100,0,0,1,0],
+    [105,2,0,2,1],
+    [110,0,2,1,2],
+    [115,2,1,2,2],
+    [120,1,1,2,1],
+    [125,3,2,3,3],
+    [130,2,0,2,1],
+    [135,3,0,3,1],
+    [140,1,4,1,5],
+    [145,3,2,4,2],
+    [150,4,1,5,1],
+    [155,3,3,4,3],
+    [160,2,4,3,4],
+    [165,4,0,4,1],
+    [170,1,1,1,2],
+    [175,4,3,4,4],
+    [180,2,4,2,5],
+    [185,0,3,1,3],
+    [190,3,0,3,1],
+    [195,2,0,2,1],
+    [200,1,2,2,2],
+    [205,4,4,5,4],
+    [210,3,2,3,3],
+    [215,1,3,1,4],
+    [220,4,4,4,5],
+    [225,1,4,1,5],
+    [230,2,1,2,2],
+    [235,3,1,4,1],
+    [240,2,0,3,0],
     [245,0,2,1,2],
-    [250,1,3,2,3],
-    [255,1,3,2,3],
-    [260,2,0,2,1],
-    [265,2,2,2,3],
-    [270,4,3,5,3],
-    [275,2,1,2,2],
-    [280,2,0,3,0],
-    [285,0,2,1,2],
-    [290,0,2,1,2],
-    [295,0,0,0,1],
-    [300,4,0,4,1],
-    [305,4,0,4,1],
-    [310,4,4,4,5],
-    [315,3,0,3,1],
-    [320,2,0,3,0],
-    [325,1,2,2,2],
-    [330,2,2,3,2],
-    [335,3,0,3,1],
-    [340,1,0,1,1],
-    [345,2,3,3,3],
-    [350,2,3,3,3],
-    [355,3,3,3,4],
-    [360,4,2,5,2],
-    [365,2,0,3,0],
-    [370,2,0,2,1],
-    [375,0,0,1,0],
-    [380,2,0,2,1],
-    [385,0,3,1,3],
-    [390,1,2,2,2],
-    [395,1,1,2,1],
-    [400,2,3,2,4],
-    [405,1,1,1,2],
-    [410,1,2,1,3],
-    [415,1,0,1,1],
-    [420,2,3,2,4],
-    [425,2,5,3,5],
-    [430,3,0,3,1],
-    [435,4,0,5,0],
-    [440,2,4,3,4],
-    [445,1,3,2,3],
-    [450,2,2,2,3],
-    [455,2,3,3,3],
-    [460,1,3,2,3],
-    [465,2,3,3,3],
-    [470,0,4,1,4],
-    [475,2,0,2,1],
-    [480,2,3,3,3],
-    [485,4,0,4,1],
-    [490,4,0,4,1],
-    [495,0,2,0,3],
+    [250,4,2,4,3],
+    [255,2,2,3,2],
+    [260,3,2,3,3],
+    [265,3,1,4,1],
+    [270,2,2,2,3],
+    [275,0,2,1,2],
+    [280,3,1,3,2],
+    [285,1,4,1,5],
+    [290,2,4,2,5],
+    [295,1,0,1,1],
+    [300,3,1,3,2],
+    [305,1,0,1,1],
+    [310,1,1,1,2],
+    [315,0,3,1,3],
+    [320,0,1,1,1],
+    [325,1,2,1,3],
+    [330,2,0,2,1],
+    [335,1,4,2,4],
+    [340,0,1,1,1],
+    [345,1,2,1,3],
+    [350,3,0,3,1],
+    [355,1,1,1,2],
+    [360,0,0,0,1],
+    [365,1,0,2,0],
+    [370,5,2,5,3],
+    [375,2,2,3,2],
+    [380,0,0,1,0],
+    [385,2,0,2,1],
+    [390,2,1,2,2],
+    [395,0,0,0,1],
+    [400,1,3,1,4],
+    [405,5,4,5,5],
   ],
 };
 
@@ -390,6 +375,27 @@ function checkPass(state, emit) {
   if (state.rained >= config.clearPassMinRain && wellCount(state) === 0) return passLevel(state, emit, 'clear');
 }
 
+// Connected groups (4-connectivity) inside a matched-cell list: a straight run of
+// 4 is one group of 4, an L/T cross is one group of 5+, two separate 3-runs are
+// two groups of 3. Earned-special creation (below) is per group.
+function matchedGroups(cells) {
+  const set = new Set(cells.map(([x, z]) => x + ',' + z)), groups = [];
+  for (const [x, z] of cells) {
+    if (!set.has(x + ',' + z)) continue;
+    const group = [], queue = [[x, z]];
+    set.delete(x + ',' + z);
+    while (queue.length) {
+      const [cx, cz] = queue.pop(); group.push([cx, cz]);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = (cx + dx) + ',' + (cz + dz);
+        if (set.has(k)) { set.delete(k); queue.push([cx + dx, cz + dz]); }
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
 function resolveBoard(state, emit) {
   const { cols, boardRows } = config;
   let chain = 0;
@@ -417,7 +423,26 @@ function resolveBoard(state, emit) {
         if (chained) queue.push({ x: tx, z: tz, t: chained });
       }
     }
+    // v7 earned specials (Juice Fresh rule): a matched group of 4+ leaves a special
+    // behind instead of clearing one of its plain cells — group of 4 → a directional
+    // item along the group's long axis, group of 5+ (incl. L/T crosses) → a bomb.
+    // The chosen cell (bottom-most plain cell of the group) is protected from this
+    // resolve's destruction, effects included. Only the player's own match spawns
+    // (chain 1): cascade matches do not — measured without this limit, random
+    // refills cascaded into a special every few moves and drowned the board.
+    const spawns = [];
+    for (const group of (chain === 1 ? matchedGroups(cells).sort((a, b) => b.length - a.length) : [])) {
+      if (group.length < 4) continue;
+      const xs = group.map(([x]) => x), zs = group.map(([, z]) => z);
+      const wide = Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs);
+      const type = group.length >= 5 ? 'bomb' : (wide ? (rngNext(state) < 0.5 ? 'left' : 'right') : (rngNext(state) < 0.5 ? 'up' : 'down'));
+      const cand = group.filter(([x, z]) => !state.items[z][x]).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      if (!cand) continue;
+      destroy.delete(cand[0] + ',' + cand[1]);
+      spawns.push({ x: cand[0], z: cand[1], type });
+    }
     for (const key of destroy) { const [x, z] = key.split(',').map(Number); state.board[z][x] = null; state.items[z][x] = null; }
+    for (const s of spawns) { state.items[s.z][s.x] = s.type; emit({ kind: 'spawn', item: s.type }); }
     if (shufflePending) {
       const present = [];
       for (let z = 0; z < boardRows; z++) for (let x = 0; x < cols; x++) if (state.board[z][x] != null) present.push({ c: state.board[z][x], it: state.items[z][x] });
