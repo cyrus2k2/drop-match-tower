@@ -4,8 +4,8 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Match 4 in one move and one block stays behind as a directional item; match 5+ and it stays as a bomb. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。一手连四，会有一只方块留低变成方向道具；连五或以上，留低嘅系炸弹。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Match 4 in one move and one block stays behind as a directional item; match 5+ and it stays as a bomb. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!', play: '▶ Start Game', lb: '🏆 Leaderboard', how: '❓ How to Play', back: '← Back', tag: 'The tower rains, the board matches — how high can you climb?', lbNote: 'Local leaderboard — this device only', lbEmpty: 'No runs yet. Be the first!', lbHint: 'Tap anywhere to return', howTitle: 'How to Play' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。一手连四，会有一只方块留低变成方向道具；连五或以上，留低嘅系炸弹。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！', play: '▶ 开始游戏', lb: '🏆 排行榜', how: '❓ 游戏玩法', back: '← 返回', tag: '上塔落雨，下盘消消 — 睇你冲到第几关！', lbNote: '本机排行榜 · 只记录这部装置的成绩', lbEmpty: '暂无成绩，来打第一局！', lbHint: '点击画面任意处返回欢迎页', howTitle: '游戏玩法' },
 };
 const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
@@ -43,7 +43,7 @@ const FXIMG = { bomb: new Image(), pop: new Image() };
 FXIMG.bomb.src = 'data:image/png;base64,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';
 FXIMG.pop.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVAAAAAwCAMAAABwtdIFAAAAAXNSR0IArs4c6QAAADBQTFRFAAAA/+yRAAAA/zwAWRwK/6YZfTUg/////24w4GEq7WYs5Ycp5Wcw/0ESmDYVpzsX4WTrgwAAABB0Uk5TAP///////////////////8BQi0MAAARASURBVGiB7ZqLjuMgDEUTVUklFIn//9sNYIMJ+JFq6GZ2udK0DbVpe8ZgA1mWqampqalfp/UjG4vXfyoT0MZoAg3qUjChaYhOoFEdDG3wdR1PK+/vev0H6kyGRjQ+SOin74Kets/Y4Wm3mX9Hm/huO3TvAfXeW/mgpfdGp937HZ49vHyCZKANQCvQBMQMJ5tmrovmtAPF/UEwgxSgNUHnqkuJLbJ5nTJQ9ZWwB0EkPh/Fc9nMRJ3bXBB5R3T0GejrHtDSJjjsyPFZOE+g6hAGom4LIkRlnhnmqyAVzdtsZM1N4/RJbWICGmwS0MAUmyUnfxcoeSx9aF9ttD4AuhmSTCKagW5x8Av2EG2vWuZiqHTz94FmOHrcRR3HCfQIUvpd18LzjNGIlRMmawRZHow/A7p5UojaeAaQ27YeAY9MNGaki9gYBaAJJ2abFKNs90w08h5fSkXrtsQfayoWj4PyUYwTUEe5cqYUaC7wxUHPZnfOAWvQwbLjiUpAVytQl4wcDnlpzIeHxBMbXnyIlvVRvi5Eew5Qfw4nCrG5WolGoGF6XM1jPr1wCzuJrqXwp3EmjXl/XcFrQJsV/CiyAc/7/QZAuv2RaAJRDWglISsFotcVDxCVeF6A+l4ZlYT4CNBB4z+EWwK63gAaPc6BH7zMH+WUpISVJ14DUMY6PdMWqWht2Y2aUVOAYozq9hFocVA8HF31u5CfGEO6fs8toZE1922LBLRhNw7oVoDq5mkGLUDlMR+TErnSA5Qk9esi/WJ+bZdXVZ3dz2HpCfi834pdzEUpx79xyKtAaQjXV5V8G6FJfJLv9GDZv/uGAKgcn5DaIcfnLKYArdKQ44kC0KZWZ5dKGV815Qob9xCiX9mnj3ysZehWsnwIUBGouxSrASgz6IEnbfBYiHbNcalawOaWXv/7ZV95aPUUGFnr+rMOjShNZVMBuuEn8UB9WnGWa48L0Q6hCqin8y0XoBko7DAbfurHMhf1UUcgCSslZXuEruQX+OPTfLUs8oToLaCMGqDxyvBzP5GxAkWltVJ4VHh29kbEQrTQy8cfZ9nUHfP1UDcBhaFOz+gGAb19+n2EYX/o+3c9oGwhWnaaUmpHPv059LpUUoFel0pDgX7iY3NyeAKScfJbzDDAw0t6ntTn2ezclemTm0RNX/hHNBDoEgCmAyUXT+sk21w6xU2nJYFkN5ilTT3bdwM944aHD26ScVJ4JpXTTnoIwlqjE13Q/1agps39tQl+/f/gy9mHsBmKtktV2qsL+qiK35f2nA0yAO3cLmK4gyTtL2EFGuFwTlUmKvujwg5Jm4kec8eD6dSz16i50bSteRGgngDlOycBiU8P4anei8NQMN81ZugrqKpDVZ4LrUO/dSTyU2IYDLnl0zJ1VnrO1GkWC850i8TdT7vJ81dFZhLPxAL0R7/KPyGJmk50Am0kIplAp6ampqai/gBGWkMnKP1sWgAAAABJRU5ErkJggg==';
 const FXSHEET = { bomb: { frames: 8, fw: 64, fh: 64 }, pop: { frames: 7, fw: 48, fh: 48 } };
-function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
+function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (screen !== 'game') { enterGame(); return; } if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
 function send(action) {
   if (action.type === 'swap') { lastInputAt = performance.now(); hintSwap = null; }
   ctx.now = ctx.tick * 1000 / L.meta.tickRate;
@@ -214,16 +214,67 @@ function onEvent(e) {
   if (e.kind === 'win' || e.kind === 'topout') { audio.blip(e.kind === 'win' ? 880 : 170, 0.45, 'triangle', 0.08, e.kind === 'win' ? 420 : -90); showEnd(); }
 }
 function showEnd() {
+  ui.card.appendChild(ui.btn); // …and moves back to the game-over card when a run ends
+  const runKey = state.score + ':' + state.level + ':' + state.moves;
+  if (recordedRun !== runKey) { recordedRun = runKey; recordScore(); }
   state.best = Math.max(state.best, state.score); try { localStorage.setItem(STORE, state.best); } catch {}
   ui.title.textContent = state.result === 'win' ? T.win : T.loss;
   ui.sub.textContent = `${T.total} ${state.score} · Best ${state.best} · ${T.level} ${state.level} · Moves ${state.moves}`;
   ui.btn.textContent = T.again; ui.card.hidden = false;
 }
 
+// ---- Welcome / leaderboard / how-to screens, over an AI attract-mode demo ----
+// The demo is a separate pilot-played state swapped into `state` while any menu
+// screen is up; the player's real state waits in realState. Welcome and the
+// leaderboard auto-switch every 30s; tapping the leaderboard returns at once.
+const el = {};
+let screen = 'welcome', cycleTimer = null, recordedRun = null;
+const demoCtx = { tick: 0, now: 0 };
+let realState = null, demoMoveAt = 0;
+const LB_KEY = 'dmt-scores-v1';
+function loadScores() { try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch { return []; } }
+function recordScore() { const arr = loadScores(); arr.push({ s: state.score, l: state.level, m: state.moves, d: Date.now() }); arr.sort((a, b) => b.s - a.s); try { localStorage.setItem(LB_KEY, JSON.stringify(arr.slice(0, 10))); } catch {} }
+function renderLeaderboard() {
+  const arr = loadScores(), medals = ['🥇', '🥈', '🥉'];
+  el.lbList.innerHTML = arr.length ? arr.map((r, i) => { const dt = new Date(r.d); return `<li><span class="rk">${medals[i] || (i + 1) + '.'}</span><span class="sc">${r.s}</span><span class="meta">Lv ${r.l} · ${r.m} moves · ${dt.getMonth() + 1}/${dt.getDate()}</span></li>`; }).join('') : `<li class="empty">${T.lbEmpty}</li>`;
+}
+function showScreen(name) {
+  screen = name; clearTimeout(cycleTimer);
+  if (name === 'welcome') { el.wBtns.prepend(ui.btn); ui.btn.textContent = T.play; } // the shared #start button lives on the welcome screen…
+  el.welcome.hidden = name !== 'welcome';
+  el.leaderboard.hidden = name !== 'leaderboard';
+  el.howto.hidden = name !== 'howto';
+  if (name === 'leaderboard') renderLeaderboard();
+  if (name === 'welcome' || name === 'leaderboard') cycleTimer = setTimeout(() => showScreen(name === 'welcome' ? 'leaderboard' : 'welcome'), 30000);
+}
+function enterGame() {
+  clearTimeout(cycleTimer);
+  screen = 'game';
+  el.welcome.hidden = true; el.leaderboard.hidden = true; el.howto.hidden = true;
+  state = realState;
+  lastEvent = realState.events.length ? realState.events[realState.events.length - 1].id : 0;
+  anims.clear(); ghosts = []; acc = 0;
+  running = true; paused = false; ui.card.hidden = true;
+  audio.unlock(); lastInputAt = performance.now();
+}
+
 const step = 1000 / L.meta.tickRate; let acc = 0, last = performance.now(), frames = 0, fps = 0, fpsT = last;
 function frame(now) {
   const dt = Math.min(100, now - last); last = now; frames++; if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
-  if (running && !paused && !state.result) {
+  if (screen !== 'game') {
+    // Attract mode: the AI pilot plays the demo state behind the menu screens.
+    acc += dt;
+    const prevWd = state.well.map(r => r.slice());
+    while (acc >= step) { acc -= step; demoCtx.tick++; demoCtx.now = demoCtx.tick * 1000 / L.meta.tickRate; state = L.applyAction(state, null, { type: 'tick' }, demoCtx); }
+    diffWell(prevWd, state.well);
+    demoMoveAt -= dt;
+    if (demoMoveAt <= 0 && !state.result) {
+      demoMoveAt = 330;
+      const mv = L.pilot(state);
+      if (mv) { const pB = state.board, pW = state.well; state = L.applyAction(state, state.selfId, mv, demoCtx); diffBoard(pB, state.board, { a: { x: mv.x1, z: mv.z1 }, b: { x: mv.x2, z: mv.z2 } }); diffWell(pW, state.well); }
+    }
+    if (state.result) { state = L.setup(demoCtx, ['player-1']); anims.clear(); ghosts = []; }
+  } else if (running && !paused && !state.result) {
     acc += dt;
     const prevW = state.well.map(r => r.slice());
     while (acc >= step) { acc -= step; ctx.tick++; ctx.now = ctx.tick * 1000 / L.meta.tickRate; state = L.applyAction(state, null, { type: 'tick' }, ctx); }
@@ -468,5 +519,26 @@ function runSelfTests() {
 
 window.__omGame = { getState: () => ({ ...state, rules: L.config }), getStats: () => ({ fps, tick: state.tick, entities: L.summarize(state).objects }), sendAction: a => { if (!running) begin(); send(a); }, runSelfTests };
 ui.title.textContent = T.title; ui.sub.textContent = T.goal; ui.btn.textContent = T.start; document.title = T.title;
+// Welcome screens init: stash the player's state, run the AI demo behind the menus.
+for (const [k, id] of Object.entries({ welcome: 'welcome', leaderboard: 'leaderboard', howto: 'howto', wLeader: 'w-leader', wHow: 'w-how', lbList: 'lb-list', howBack: 'how-back', howBody: 'how-body' })) el[k] = document.getElementById(id);
+el.wBtns = document.querySelector('.w-btns');
+document.getElementById('w-title').textContent = T.title;
+document.getElementById('w-tag').textContent = T.tag;
+el.wLeader.textContent = T.lb; el.wHow.textContent = T.how;
+document.getElementById('lb-title').textContent = T.lb;
+document.getElementById('lb-note').textContent = T.lbNote;
+document.getElementById('lb-hint').textContent = T.lbHint;
+document.getElementById('how-title').textContent = T.howTitle;
+el.howBack.textContent = T.back;
+el.howBody.innerHTML = `<p>${T.goal}</p><p>${T === STRINGS['zh-CN'] ? '操作：拖动方块，或点两只相邻方块交换；键盘方向键移动光标、空格交换、P 暂停。' : 'Controls: drag a block, or tap two adjacent blocks to swap. Keyboard: arrows move the cursor, Space swaps, P pauses.'}</p>`;
+realState = state;
+state = L.setup(demoCtx, ['player-1']);
+ui.card.hidden = true;
+ui.btn.addEventListener('click', e => { e.stopPropagation(); begin(); });
+el.wLeader.addEventListener('click', e => { e.stopPropagation(); showScreen('leaderboard'); });
+el.wHow.addEventListener('click', e => { e.stopPropagation(); showScreen('howto'); });
+el.leaderboard.addEventListener('click', () => showScreen('welcome'));
+el.howBack.addEventListener('click', e => { e.stopPropagation(); showScreen('welcome'); });
+showScreen('welcome');
 if (new URLSearchParams(location.search).has('autostart')) begin();
 requestAnimationFrame(frame);
