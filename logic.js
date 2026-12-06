@@ -333,7 +333,7 @@ function fireTowerItems(state, emit, origins) {
 
 function clearFullWellRows(state, emit) {
   const { cols, wellRows } = config, w = state.well;
-  let cleared = 0;
+  let cleared = 0; const clearedRows = [];
   for (let guard = 0; guard < 14; guard++) {
     let fullRow = -1;
     for (let r = wellRows - 1; r >= 0; r--) if (w[r].every(c => c != null)) { fullRow = r; break; }
@@ -347,13 +347,13 @@ function clearFullWellRows(state, emit) {
       compactTower(state);
       if (!w[fullRow].every(c => c != null)) continue; // row no longer full — no line clear
     }
-    cleared++;
+    cleared++; clearedRows.push(fullRow);
     for (let x = 0; x < cols; x++) {
       for (let rr = fullRow; rr > 0; rr--) { w[rr][x] = w[rr - 1][x]; state.wellItems[rr][x] = state.wellItems[rr - 1][x]; }
       w[0][x] = null; state.wellItems[0][x] = null;
     }
   }
-  if (cleared) { addScore(state, cleared * config.lineScore); emit({ kind: 'line', lines: cleared }); }
+  if (cleared) { addScore(state, cleared * config.lineScore); emit({ kind: 'line', lines: cleared, rows: clearedRows }); }
   return cleared;
 }
 
