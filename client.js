@@ -4,10 +4,15 @@
 import * as L from './logic.js';
 
 const STRINGS = {
-  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Match 4 in one move and one block stays behind as a directional item; match 5+ and it stays as a bomb. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!', play: '▶ Start Game', lb: '🏆 Leaderboard', how: '❓ How to Play', back: '← Back', tag: 'The tower rains, the board matches — how high can you climb?', lbNote: 'Local leaderboard — this device only', lbEmpty: 'No runs yet. Be the first!', lbHint: 'Tap anywhere to return', howTitle: 'How to Play' },
-  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。一手连四，会有一只方块留低变成方向道具；连五或以上，留低嘅系炸弹。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！', play: '▶ 开始游戏', lb: '🏆 排行榜', how: '❓ 游戏玩法', back: '← 返回', tag: '上塔落雨，下盘消消 — 睇你冲到第几关！', lbNote: '本机排行榜 · 只记录这部装置的成绩', lbEmpty: '暂无成绩，来打第一局！', lbHint: '点击画面任意处返回欢迎页', howTitle: '游戏玩法' },
+  en: { title: 'Drop Match Tower', goal: 'Blocks rain into the tower above — faster every level! Bottom: drag (or tap two) adjacent blocks to swap and match 3+ of a color. Clears pull the tower\'s bottom blocks down into the board, and a full tower row vanishes for +150. Some blocks are ITEMS (badged): they match any color, and when one joins a match it fires — bomb blasts its 3x3, arrows sweep a row/column to the edge, ⇄ shuffles the field. Items rain into the tower too and fire the same way up there. Match 4 in one move and one block stays behind as a directional item; match 5+ and it stays as a bomb. Pass each level by emptying the tower OR reaching its target score. Levels are ENDLESS — targets keep rising and the rain keeps getting faster. A rain block landing on a full column loses. How far can you climb?', start: 'Tap to play', win: 'Endless!', loss: 'Tower topped out!', again: 'Play again', score: 'Score', tower: 'TOWER', match: 'MATCH', level: 'Level', total: 'Total', pass: 'Level passed!', play: '▶ Start Game', lb: '🏆 Leaderboard', how: '❓ How to Play', back: '← Back', tag: 'The tower rains, the board matches — how high can you climb?', lbNote: 'Local leaderboard — this device only', lbEmpty: 'No runs yet. Be the first!', lbHint: 'Tap anywhere to return', howTitle: 'How to Play', best: 'Best', moves: 'moves', move: 'move', paused: '⏸ PAUSED', restart: '⟳ Restart', levelSuffix: '', itemsTitle: 'Items', itemBomb: 'Bomb — blasts the 3×3 area around it', itemArrows: 'Arrows ← → ↑ ↓ — sweep a whole row or column to the edge', itemShuffle: 'Shuffle ⇄ — rearranges every block on the field', itemEarn: 'Match 4 in one move → a directional item stays behind; match 5 or more → a bomb stays behind', controls: 'Controls: drag a block, or tap two adjacent blocks to swap. Keyboard: arrows move the cursor, Space swaps, P pauses.' },
+  'zh-CN': { title: '掉落消消塔 Drop Match Tower', goal: '上方会随机掉方块入塔，关卡越高跌得越快！下半屏：拖动（或点两只）相邻方块交换，凑三只同色消除；消除会将上方同列最底嘅方块拉落嚟补位，塔满一行成行消失 +150。部分方块系道具（有圆章标记）：道具系万能色，入到一组消除就会触发——炸弹爆开周围 3×3、箭头向嗰个方向扫成行/列、⇄ 将全场方块随机重排；道具亦会跌入塔，在上方行返相同效果。一手连四，会有一只方块留低变成方向道具；连五或以上，留低嘅系炸弹。每关过关二选一：将座塔全部清掉，或者攒够嗰关目标分。关卡系无限嘅——目标分一路升、落雨一路加速；方块跌落一列已满嘅塔顶就输，睇你冲到第几关！', start: '点击开始', win: '无限关卡', loss: '塔堆到顶了！', again: '再来一局', score: '分数', tower: '方块塔', match: '消消乐', level: '第', total: '总分', pass: '过关！', play: '▶ 开始游戏', lb: '🏆 排行榜', how: '❓ 游戏玩法', back: '← 返回', tag: '上塔落雨，下盘消消 — 睇你冲到第几关！', lbNote: '本机排行榜 · 只记录这部装置的成绩', lbEmpty: '暂无成绩，来打第一局！', lbHint: '点击画面任意处返回欢迎页', howTitle: '游戏玩法', best: '最佳', moves: '步', move: '步', paused: '⏸ 已暂停', restart: '⟳ 重新开始', levelSuffix: ' 关', itemsTitle: '道具图鉴', itemBomb: '炸弹 —— 爆开周围 3×3 范围', itemArrows: '箭头 ← → ↑ ↓ —— 向该方向扫清整行／整列', itemShuffle: '重排 ⇄ —— 全场方块随机重排', itemEarn: '一手连四 → 留下一只方向道具；连五或以上 → 留下一只炸弹', controls: '操作：拖动方块，或点两只相邻方块交换；键盘方向键移动光标、空格交换、P 暂停。' },
 };
-const T = STRINGS[navigator.language?.startsWith('zh') ? 'zh-CN' : 'en'];
+// Language: English by default (platform builds), switchable on the welcome
+// screen; the choice persists in localStorage.
+let lang = 'en';
+try { lang = localStorage.getItem('dmt-lang') || 'en'; } catch {}
+if (!STRINGS[lang]) lang = 'en';
+let T = STRINGS[lang];
 const PAL = { bg: '#191d26', bg2: '#232936', panel: 'rgba(255,255,255,0.045)', line: '#39415a', text: '#eef0f3', danger: '#ef476f' };
 
 const canvas = document.getElementById('game'), g = canvas.getContext('2d');
@@ -219,7 +224,7 @@ function showEnd() {
   if (recordedRun !== runKey) { recordedRun = runKey; recordScore(); }
   state.best = Math.max(state.best, state.score); try { localStorage.setItem(STORE, state.best); } catch {}
   ui.title.textContent = state.result === 'win' ? T.win : T.loss;
-  ui.sub.textContent = `${T.total} ${state.score} · Best ${state.best} · ${T.level} ${state.level} · Moves ${state.moves}`;
+  ui.sub.textContent = `${T.total} ${state.score} · ${T.best} ${state.best} · ${T.level} ${state.level}${T.levelSuffix} · ${state.moves} ${state.moves === 1 ? T.move : T.moves}`;
   ui.btn.textContent = T.again; ui.card.hidden = false;
 }
 
@@ -236,7 +241,7 @@ function loadScores() { try { return JSON.parse(localStorage.getItem(LB_KEY)) ||
 function recordScore() { const arr = loadScores(); arr.push({ s: state.score, l: state.level, m: state.moves, d: Date.now() }); arr.sort((a, b) => b.s - a.s); try { localStorage.setItem(LB_KEY, JSON.stringify(arr.slice(0, 10))); } catch {} }
 function renderLeaderboard() {
   const arr = loadScores(), medals = ['🥇', '🥈', '🥉'];
-  el.lbList.innerHTML = arr.length ? arr.map((r, i) => { const dt = new Date(r.d); return `<li><span class="rk">${medals[i] || (i + 1) + '.'}</span><span class="sc">${r.s}</span><span class="meta">Lv ${r.l} · ${r.m} moves · ${dt.getMonth() + 1}/${dt.getDate()}</span></li>`; }).join('') : `<li class="empty">${T.lbEmpty}</li>`;
+  el.lbList.innerHTML = arr.length ? arr.map((r, i) => { const dt = new Date(r.d); return `<li><span class="rk">${medals[i] || (i + 1) + '.'}</span><span class="sc">${r.s}</span><span class="meta">Lv ${r.l} · ${r.m} ${r.m === 1 ? T.move : T.moves} · ${dt.getMonth() + 1}/${dt.getDate()}</span></li>`; }).join('') : `<li class="empty">${T.lbEmpty}</li>`;
 }
 function showScreen(name) {
   screen = name; clearTimeout(cycleTimer);
@@ -398,7 +403,7 @@ function draw() {
     g.restore();
   }
   g.textAlign = 'left';
-  if (paused && running && !state.result) { g.globalAlpha = 0.82; g.fillStyle = '#10131c'; g.beginPath(); g.roundRect(sx(L.config.W / 2 - 1.9), sz(4.25), 3.8 * scale, 0.95 * scale, 0.2 * scale); g.fill(); g.globalAlpha = 1; g.fillStyle = '#ffd94a'; g.font = `700 ${0.52 * scale}px system-ui`; g.textAlign = 'center'; g.fillText('⏸ PAUSED', sx(L.config.W / 2), sz(4.85)); g.textAlign = 'left'; }
+  if (paused && running && !state.result) { g.globalAlpha = 0.82; g.fillStyle = '#10131c'; g.beginPath(); g.roundRect(sx(L.config.W / 2 - 1.9), sz(4.25), 3.8 * scale, 0.95 * scale, 0.2 * scale); g.fill(); g.globalAlpha = 1; g.fillStyle = '#ffd94a'; g.font = `700 ${0.52 * scale}px system-ui`; g.textAlign = 'center'; g.fillText(T.paused, sx(L.config.W / 2), sz(4.85)); g.textAlign = 'left'; }
   // Item visual effects: bomb shockwave, directional beams, shuffle swirl, spawn burst.
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i], age = nowMs - f.born, dur = f.dur || (f.type === 'spawn' ? 450 : f.type === 'shuffle' ? 420 : 340);
@@ -453,8 +458,8 @@ function draw() {
   }
   const lvCfg = L.levelFor(state.level);
   ui.hud.textContent = T === STRINGS['zh-CN']
-    ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · Best ${state.best}`
-    : `Level ${state.level} · ${state.levelScore}/${lvCfg.target} · Total ${state.score} · Best ${state.best}`;
+    ? `第 ${state.level} 关 · ${state.levelScore}/${lvCfg.target} · 总分 ${state.score} · ${T.best} ${state.best}`
+    : `Level ${state.level} · ${state.levelScore}/${lvCfg.target} · Total ${state.score} · ${T.best} ${state.best}`;
   // Level-pass banner (play continues — passing is not a settlement screen)
   if (banner && performance.now() < banner.until) {
     const bw = 5.6, bh = 1.05, bx = (L.config.W - bw) / 2, bz = 7.35;
@@ -520,17 +525,23 @@ function runSelfTests() {
 window.__omGame = { getState: () => ({ ...state, rules: L.config }), getStats: () => ({ fps, tick: state.tick, entities: L.summarize(state).objects }), sendAction: a => { if (!running) begin(); send(a); }, runSelfTests };
 ui.title.textContent = T.title; ui.sub.textContent = T.goal; ui.btn.textContent = T.start; document.title = T.title;
 // Welcome screens init: stash the player's state, run the AI demo behind the menus.
-for (const [k, id] of Object.entries({ welcome: 'welcome', leaderboard: 'leaderboard', howto: 'howto', wLeader: 'w-leader', wHow: 'w-how', lbList: 'lb-list', howBack: 'how-back', howBody: 'how-body' })) el[k] = document.getElementById(id);
+for (const [k, id] of Object.entries({ welcome: 'welcome', leaderboard: 'leaderboard', howto: 'howto', wLeader: 'w-leader', wHow: 'w-how', lbList: 'lb-list', howBack: 'how-back', howBody: 'how-body', wTitle: 'w-title', wTag: 'w-tag', wLang: 'w-lang', lbTitle: 'lb-title', lbNote: 'lb-note', lbHint: 'lb-hint', howTitle: 'how-title' })) el[k] = document.getElementById(id);
 el.wBtns = document.querySelector('.w-btns');
-document.getElementById('w-title').textContent = T.title;
-document.getElementById('w-tag').textContent = T.tag;
-el.wLeader.textContent = T.lb; el.wHow.textContent = T.how;
-document.getElementById('lb-title').textContent = T.lb;
-document.getElementById('lb-note').textContent = T.lbNote;
-document.getElementById('lb-hint').textContent = T.lbHint;
-document.getElementById('how-title').textContent = T.howTitle;
-el.howBack.textContent = T.back;
-el.howBody.innerHTML = `<p>${T.goal}</p><p>${T === STRINGS['zh-CN'] ? '操作：拖动方块，或点两只相邻方块交换；键盘方向键移动光标、空格交换、P 暂停。' : 'Controls: drag a block, or tap two adjacent blocks to swap. Keyboard: arrows move the cursor, Space swaps, P pauses.'}</p>`;
+function applyLang() {
+  document.title = T.title;
+  el.wTitle.textContent = T.title;
+  el.wTag.textContent = T.tag;
+  el.wLang.textContent = lang === 'en' ? '中文' : 'EN';
+  el.wLeader.textContent = T.lb; el.wHow.textContent = T.how;
+  el.lbTitle.textContent = T.lb; el.lbNote.textContent = T.lbNote; el.lbHint.textContent = T.lbHint;
+  el.howTitle.textContent = T.howTitle; el.howBack.textContent = T.back;
+  ui.restart.textContent = T.restart;
+  el.howBody.innerHTML = `<p>${T.goal}</p><p><b>${T.itemsTitle}</b><br>💣 ${T.itemBomb}<br>➤ ${T.itemArrows}<br>⇄ ${T.itemShuffle}<br>★ ${T.itemEarn}</p><p>${T.controls}</p>`;
+  if (!el.welcome.hidden) ui.btn.textContent = T.play;
+  if (!el.leaderboard.hidden) renderLeaderboard();
+}
+el.wLang.addEventListener('click', e => { e.stopPropagation(); lang = lang === 'en' ? 'zh-CN' : 'en'; T = STRINGS[lang]; try { localStorage.setItem('dmt-lang', lang); } catch {} applyLang(); });
+applyLang();
 realState = state;
 state = L.setup(demoCtx, ['player-1']);
 ui.card.hidden = true;
