@@ -49,6 +49,7 @@ function send(action) {
   if (action.type === 'restart') { lastEvent = 0; selected = null; anims.clear(); ghosts = []; return; }
   diffBoard(prevB, state.board, swapPair);
   diffWell(prevW, state.well);
+  for (const e of state.events) if (e.id > lastEvent) { lastEvent = e.id; onEvent(e); } // pump here too: swap feedback (sound/fx) must not depend on the frame loop's pause state
 }
 
 // ---- Jelly animation layer (presentation only; logic state stays authoritative) ----
@@ -163,6 +164,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') paused = !paused;
 });
 addEventListener('blur', () => { if (running && !state.result) paused = true; });
+addEventListener('focus', () => { paused = false; audio.unlock(); });
 ui.card.addEventListener('click', begin);
 ui.restart.addEventListener('click', () => send({ type: 'restart' }));
 ui.mute.addEventListener('click', () => { audio.muted = !audio.muted; ui.mute.textContent = audio.muted ? '🔇' : '🔊'; });
@@ -170,7 +172,7 @@ ui.mute.addEventListener('click', () => { audio.muted = !audio.muted; ui.mute.te
 const audio = { ctx: null, muted: false,
   unlock() { try { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch {} },
   blip(freq, dur = 0.08, type = 'triangle', gain = 0.06, slide = 0) { if (!this.ctx || this.muted) return; if (this.ctx.state === 'suspended') this.ctx.resume(); const t = this.ctx.currentTime + 0.01, o = this.ctx.createOscillator(), v = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur); v.gain.setValueAtTime(gain, t); v.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(v).connect(this.ctx.destination); o.start(t); o.stop(t + dur); } };
-addEventListener('pointerdown', () => audio.unlock());
+addEventListener('pointerdown', () => { audio.unlock(); if (running && !state.result) paused = false; });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
 let banner = null; // transient level-pass banner { text, until }
 function onEvent(e) {
@@ -333,6 +335,7 @@ function draw() {
     g.restore();
   }
   g.textAlign = 'left';
+  if (paused && running && !state.result) { g.globalAlpha = 0.82; g.fillStyle = '#10131c'; g.beginPath(); g.roundRect(sx(L.config.W / 2 - 1.9), sz(4.25), 3.8 * scale, 0.95 * scale, 0.2 * scale); g.fill(); g.globalAlpha = 1; g.fillStyle = '#ffd94a'; g.font = `700 ${0.52 * scale}px system-ui`; g.textAlign = 'center'; g.fillText('⏸ PAUSED', sx(L.config.W / 2), sz(4.85)); g.textAlign = 'left'; }
   // Item visual effects: bomb shockwave, directional beams, shuffle swirl, spawn burst.
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i], age = nowMs - f.born, dur = f.type === 'spawn' ? 450 : f.type === 'shuffle' ? 420 : 340;
