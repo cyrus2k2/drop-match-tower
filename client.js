@@ -48,7 +48,7 @@ const FXIMG = { bomb: new Image(), pop: new Image() };
 FXIMG.bomb.src = 'data:image/png;base64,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';
 FXIMG.pop.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVAAAAAwCAMAAABwtdIFAAAAAXNSR0IArs4c6QAAADBQTFRFAAAA/+yRAAAA/zwAWRwK/6YZfTUg/////24w4GEq7WYs5Ycp5Wcw/0ESmDYVpzsX4WTrgwAAABB0Uk5TAP///////////////////8BQi0MAAARASURBVGiB7ZqLjuMgDEUTVUklFIn//9sNYIMJ+JFq6GZ2udK0DbVpe8ZgA1mWqampqalfp/UjG4vXfyoT0MZoAg3qUjChaYhOoFEdDG3wdR1PK+/vev0H6kyGRjQ+SOin74Kets/Y4Wm3mX9Hm/huO3TvAfXeW/mgpfdGp937HZ49vHyCZKANQCvQBMQMJ5tmrovmtAPF/UEwgxSgNUHnqkuJLbJ5nTJQ9ZWwB0EkPh/Fc9nMRJ3bXBB5R3T0GejrHtDSJjjsyPFZOE+g6hAGom4LIkRlnhnmqyAVzdtsZM1N4/RJbWICGmwS0MAUmyUnfxcoeSx9aF9ttD4AuhmSTCKagW5x8Av2EG2vWuZiqHTz94FmOHrcRR3HCfQIUvpd18LzjNGIlRMmawRZHow/A7p5UojaeAaQ27YeAY9MNGaki9gYBaAJJ2abFKNs90w08h5fSkXrtsQfayoWj4PyUYwTUEe5cqYUaC7wxUHPZnfOAWvQwbLjiUpAVytQl4wcDnlpzIeHxBMbXnyIlvVRvi5Eew5Qfw4nCrG5WolGoGF6XM1jPr1wCzuJrqXwp3EmjXl/XcFrQJsV/CiyAc/7/QZAuv2RaAJRDWglISsFotcVDxCVeF6A+l4ZlYT4CNBB4z+EWwK63gAaPc6BH7zMH+WUpISVJ14DUMY6PdMWqWht2Y2aUVOAYozq9hFocVA8HF31u5CfGEO6fs8toZE1922LBLRhNw7oVoDq5mkGLUDlMR+TErnSA5Qk9esi/WJ+bZdXVZ3dz2HpCfi834pdzEUpx79xyKtAaQjXV5V8G6FJfJLv9GDZv/uGAKgcn5DaIcfnLKYArdKQ44kC0KZWZ5dKGV815Qob9xCiX9mnj3ysZehWsnwIUBGouxSrASgz6IEnbfBYiHbNcalawOaWXv/7ZV95aPUUGFnr+rMOjShNZVMBuuEn8UB9WnGWa48L0Q6hCqin8y0XoBko7DAbfurHMhf1UUcgCSslZXuEruQX+OPTfLUs8oToLaCMGqDxyvBzP5GxAkWltVJ4VHh29kbEQrTQy8cfZ9nUHfP1UDcBhaFOz+gGAb19+n2EYX/o+3c9oGwhWnaaUmpHPv059LpUUoFel0pDgX7iY3NyeAKScfJbzDDAw0t6ntTn2ezclemTm0RNX/hHNBDoEgCmAyUXT+sk21w6xU2nJYFkN5ilTT3bdwM944aHD26ScVJ4JpXTTnoIwlqjE13Q/1agps39tQl+/f/gy9mHsBmKtktV2qsL+qiK35f2nA0yAO3cLmK4gyTtL2EFGuFwTlUmKvujwg5Jm4kec8eD6dSz16i50bSteRGgngDlOycBiU8P4anei8NQMN81ZugrqKpDVZ4LrUO/dSTyU2IYDLnl0zJ1VnrO1GkWC850i8TdT7vJ81dFZhLPxAL0R7/KPyGJmk50Am0kIplAp6ampqai/gBGWkMnKP1sWgAAAABJRU5ErkJggg==';
 const FXSHEET = { bomb: { frames: 8, fw: 64, fh: 64 }, pop: { frames: 7, fw: 48, fh: 48 } };
-function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (screen !== 'game') { enterGame(); return; } if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { send({ type: 'restart' }); ui.card.hidden = true; paused = false; } }
+function begin() { audio.unlock(); lastInputAt = performance.now(); hintSwap = null; if (screen !== 'game') { enterGame(); return; } if (!running) { running = true; ui.card.hidden = true; } else if (state.result) { PG.interstitial(() => { send({ type: 'restart' }); ui.card.hidden = true; paused = false; PG.msg('gameplay_started'); PG.track('run_start', {}); }); } }
 function send(action) {
   if (action.type === 'swap') { lastInputAt = performance.now(); hintSwap = null; }
   ctx.now = ctx.tick * 1000 / L.meta.tickRate;
@@ -183,6 +183,52 @@ const audio = { ctx: null, muted: false,
   unlock() { try { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch {} },
   blip(freq, dur = 0.08, type = 'triangle', gain = 0.06, slide = 0) { if (!this.ctx || this.muted) return; if (this.ctx.state === 'suspended') this.ctx.resume(); const t = this.ctx.currentTime + 0.01, o = this.ctx.createOscillator(), v = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur); v.gain.setValueAtTime(gain, t); v.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(v).connect(this.ctx.destination); o.start(t); o.stop(t + dur); } };
 addEventListener('pointerdown', () => { audio.unlock(); if (running && !state.result) paused = false; });
+
+// ---- Playgama Bridge (defensive: a silent no-op anywhere else) ----
+// One build runs on Playgama, GitHub Pages and itch.io. All bridge access
+// goes through these helpers and swallows failures; gameplay never depends
+// on the bridge. The interstitial gate itself falls back to a timer.
+const PG = {
+  ready: false, lastAd: 0,
+  msg(m) { try { if (window.bridge && bridge.platform) bridge.platform.sendMessage(m); } catch {} },
+  track(name, params) { try { if (window.bridge && bridge.analytics && typeof bridge.analytics.send === 'function') bridge.analytics.send(name, params || {}); } catch {} },
+  init() {
+    try {
+      if (!window.bridge || typeof bridge.initialize !== 'function') return;
+      let done = false;
+      const ready = () => { PG.ready = true; PG.msg('game_ready'); PG.adoptLanguage(); };
+      const t = setTimeout(() => { if (!done) { done = true; ready(); } }, 4000);
+      bridge.initialize().then(() => { if (!done) { done = true; clearTimeout(t); ready(); } }).catch(() => { if (!done) { done = true; clearTimeout(t); } });
+      try { if (bridge.advertisement && typeof bridge.advertisement.setMinimumDelayBetweenInterstitial === 'function') bridge.advertisement.setMinimumDelayBetweenInterstitial(60); } catch {}
+    } catch {}
+  },
+  adoptLanguage() {
+    // Platform language is only a hint: a stored player choice always wins,
+    // and anything other than Chinese falls back to the English default.
+    try {
+      if (localStorage.getItem('dmt-lang')) return;
+      const pl = (window.bridge && bridge.platform && bridge.platform.language) || '';
+      const mapped = String(pl).toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+      if (mapped !== lang) { lang = mapped; T = STRINGS[lang]; applyLang(); }
+    } catch {}
+  },
+  interstitial(proceed) {
+    try {
+      if (!window.bridge || !bridge.advertisement || typeof bridge.advertisement.showInterstitial !== 'function') { proceed(); return; }
+      if (Date.now() - PG.lastAd < 61000) { proceed(); return; }
+      PG.lastAd = Date.now();
+      let went = false; const go = () => { if (!went) { went = true; proceed(); } };
+      try {
+        const ad = bridge.advertisement, evt = (bridge.EVENT_NAME && bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED) || 'interstitial_state_changed';
+        if (typeof ad.on === 'function') ad.on(evt, s => { if (s === 'closed' || s === 'failed') go(); });
+        else if (typeof ad.addEventListener === 'function') ad.addEventListener(evt, s => { if (s === 'closed' || s === 'failed') go(); });
+      } catch {}
+      bridge.advertisement.showInterstitial();
+      setTimeout(go, 3000); // ad skipped/closed silently — start anyway
+    } catch { proceed(); }
+  },
+};
+addEventListener('load', () => PG.init());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
 let banner = null; // transient level-pass banner { text, until }
 function onEvent(e) {
@@ -214,11 +260,12 @@ function onEvent(e) {
     else audio.blip(520, 0.16, 'square', 0.05, 380); // directional sweep
   }
   if (e.kind === 'line') { audio.blip(880, 0.12); setTimeout(() => audio.blip(1174, 0.16), 70); floaters.push({ text: '+' + 150 * (e.lines || 1), wx: L.config.W / 2, wz: WELL_Z + 3.2, born: performance.now(), big: false }); if (e.rows) for (const r of e.rows) for (let lx = 0; lx < L.config.cols; lx++) fx.push({ type: 'sprite', img: 'pop', zone: 'well', x: lx, z: r, size: 1.6, dur: 320, born: performance.now() + lx * 55 }); }
-  if (e.kind === 'level') { banner = { text: T === STRINGS['zh-CN'] ? `${T.pass}第 ${e.level} 关` : `${T.pass} Level ${e.level}`, until: performance.now() + 1700 }; audio.blip(740, 0.12); setTimeout(() => audio.blip(988, 0.14), 80); setTimeout(() => audio.blip(1318, 0.2), 160); }
+  if (e.kind === 'level') { PG.track('level_pass', { level: e.level }); banner = { text: T === STRINGS['zh-CN'] ? `${T.pass}第 ${e.level} 关` : `${T.pass} Level ${e.level}`, until: performance.now() + 1700 }; audio.blip(740, 0.12); setTimeout(() => audio.blip(988, 0.14), 80); setTimeout(() => audio.blip(1318, 0.2), 160); }
   if (e.kind === 'shuffle') audio.blip(300, 0.15, 'triangle', 0.05, 200);
   if (e.kind === 'win' || e.kind === 'topout') { audio.blip(e.kind === 'win' ? 880 : 170, 0.45, 'triangle', 0.08, e.kind === 'win' ? 420 : -90); showEnd(); }
 }
 function showEnd() {
+  PG.msg('gameplay_stopped'); PG.track('run_end', { score: state.score, level: state.level, moves: state.moves });
   ui.card.appendChild(ui.btn); // …and moves back to the game-over card when a run ends
   const runKey = state.score + ':' + state.level + ':' + state.moves;
   if (recordedRun !== runKey) { recordedRun = runKey; recordScore(); }
@@ -261,6 +308,7 @@ function enterGame() {
   anims.clear(); ghosts = []; acc = 0;
   running = true; paused = false; ui.card.hidden = true;
   audio.unlock(); lastInputAt = performance.now();
+  PG.msg('gameplay_started'); PG.track('run_start', {});
 }
 
 const step = 1000 / L.meta.tickRate; let acc = 0, last = performance.now(), frames = 0, fps = 0, fpsT = last;
