@@ -22,6 +22,8 @@ html, body { height: 100%; overflow: hidden; background: #12151c; font-family: s
 .w-btns button, #how-back { border: 0; border-radius: 999px; padding: 14px 26px; font-size: 17px; font-weight: 700; color: #eef0f3; background: rgba(255,255,255,.14); cursor: pointer; backdrop-filter: blur(3px); }
 .w-btns button:active, #how-back:active { background: rgba(255,255,255,.28); }
 .w-btns .w-main, .w-btns #start { background: #ffd166; color: #191d26; font-size: 19px; }
+#w-promo { margin-top: 18px; color: #a9bde0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; opacity: .85; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+#w-promo:active { opacity: 1; }
 #lb-note { color: #9aa7ba; font-size: 12.5px; }
 #lb-list { list-style: none; width: min(84vw, 330px); max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
 #lb-list li { display: flex; align-items: baseline; gap: 9px; background: rgba(255,255,255,.09); border-radius: 12px; padding: 9px 13px; font-size: 15px; }
